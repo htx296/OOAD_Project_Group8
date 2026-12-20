@@ -1,0 +1,56 @@
+{% extends "staff/base_staff.html" %}
+{% comment %} Boundary: V_CashierPage (UC11 Confirm Cash Payment) — Cashier, tablet {% endcomment %}
+{% block title %}Cash Verification{% endblock %}
+{% block page_title %}Cash Verification{% endblock %}
+{% block page_subtitle %}Confirm cash received at the counter{% endblock %}
+{% block header_actions %}<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle"><i class="bi bi-broadcast" aria-hidden="true"></i> Live</span>{% endblock %}
+{% block content %}
+<form id="cash-search" method="get" action="{% url 'staff:cashier' %}" role="search" class="mb-3"
+      hx-get="{% url 'staff:cashier_partial' %}" hx-target="#cashier-body" hx-trigger="input changed delay:300ms from:#cash-q, search from:#cash-q, submit" hx-swap="innerHTML" hx-push-url="false">
+  <label for="cash-q" class="visually-hidden">Search by table number or order ID</label>
+  <div class="input-group" style="max-width:480px">
+    <span class="input-group-text bg-white" aria-hidden="true"><i class="bi bi-search"></i></span>
+    <input id="cash-q" name="q" type="search" value="{{ q }}" class="form-control" style="min-height:48px" placeholder="Search table or order ID, e.g. 05 or #1049…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    <button class="btn btn-primary px-3" type="submit">Search</button>
+  </div>
+</form>
+<div id="cashier-body" hx-get="{% url 'staff:cashier_partial' %}{{ demo_qs }}" hx-include="#cash-search" hx-trigger="every 15s [!document.querySelector('#cashModal.show')]" hx-swap="innerHTML">
+  {% include "staff/partials/cashier_body.html" %}
+</div>
+
+<div class="modal fade" id="cashModal" tabindex="-1" aria-labelledby="cashTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="cashForm" hx-disabled-elt="find button[type=submit]" hx-post="" hx-target="#cashier-body" hx-swap="innerHTML"
+          hx-on::after-request="if(event.detail.successful) bootstrap.Modal.getInstance(document.getElementById('cashModal')).hide()">
+      {% csrf_token %}
+      <div class="modal-header"><h2 class="modal-title h5" id="cashTitle"><i class="bi bi-cash-coin text-success" aria-hidden="true"></i> Confirm Cash Payment</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+      <div class="modal-body text-center py-4">
+        <p class="fs-5 mb-1">Received <strong id="cashAmount" class="tnum"></strong> from <strong id="cashTable"></strong>?</p>
+        <p class="text-body-secondary mb-0">Order <span id="cashOrder"></span>. The order will be sent to the kitchen for preparation.</p>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-light btn-touch" data-bs-dismiss="modal">Not Yet</button><button type="submit" class="btn btn-success btn-touch px-4"><i class="bi bi-check2-circle lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Confirm Received</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.btn-cash');
+    if (!b) return;
+    var f = document.getElementById('cashForm');
+    f.setAttribute('hx-post', b.dataset.url); htmx.process(f);
+    document.getElementById('cashAmount').textContent = b.dataset.amount;
+    document.getElementById('cashTable').textContent = 'Table ' + b.dataset.table;
+    document.getElementById('cashOrder').textContent = '#' + b.dataset.order;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('cashModal')).show();
+  });
+  setInterval(function () {
+    document.querySelectorAll('.countdown[data-secs]').forEach(function (el) {
+      var s = Math.max(parseInt(el.dataset.secs, 10) - 1, 0); el.dataset.secs = s;
+      el.querySelector('span').textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+      el.classList.toggle('text-bg-danger', s < 120); el.classList.toggle('text-bg-light', s >= 120); el.classList.toggle('border', s >= 120);
+    });
+  }, 1000);
+</script>
+{% endblock %}

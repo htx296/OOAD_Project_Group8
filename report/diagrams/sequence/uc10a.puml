@@ -1,0 +1,30 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC10 Serve Order (1/2) - automatic assignment and task polling
+control ":AssignmentService" as A
+entity ":StaffAccount" as S
+entity ":ServiceEvent" as E
+control ":ServiceController" as C
+boundary ":ServiceTaskPage" as P
+actor ":Waiter" as W
+[o->> A : assignWaiter(orderId)
+A -> E : createUnassigned(orderId)
+A -> S ++ : findOnDutyWaiters()
+return waiters (fewest open tasks first)
+alt on-duty Waiter found
+  loop for each candidate until the task is assigned
+    A -> E ++ : assignIfUnassigned(orderId, waiterId)
+    return assigned / alreadyAssigned
+  end
+  note right of A : one transaction: UPDATE ... WHERE waiter_id IS NULL\nthe loser retries with the next Waiter
+else else
+  note right of A : A1 - no Waiter on duty: task stays Unassigned until a Waiter logs in;\nfindOpenTasks(waiterId) returns the Waiter's own tasks plus all Unassigned tasks
+end
+loop every 5 s (polling)
+  P -> C ++ : getAssignedTasks(waiterId)
+  C -> E ++ : findOpenTasks(waiterId)
+  return own and Unassigned tasks
+  return tasks
+  P -> W : displayItemsAndTable(tasks)
+end
+@enduml

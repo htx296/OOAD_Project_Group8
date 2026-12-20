@@ -1,0 +1,59 @@
+{% extends "staff/base_staff.html" %}
+{% comment %} Boundary: V_OrderReviewPage (UC07 Review Order) — Kitchen, tablet {% endcomment %}
+{% block title %}Order Queue{% endblock %}
+{% block page_title %}Order Queue{% endblock %}
+{% block page_subtitle %}New orders waiting for review · oldest first{% endblock %}
+{% block header_actions %}<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle"><i class="bi bi-broadcast" aria-hidden="true"></i> Live<span class="d-none d-sm-inline"> · refresh 5s</span></span>{% endblock %}
+{% block content %}
+<div id="queue-list" hx-get="{% url 'staff:kitchen_queue_partial' %}{{ demo_qs }}" hx-trigger="every 5s [!document.querySelector('#rejectModal.show')]" hx-swap="innerHTML">
+  {% include "staff/partials/queue_list.html" %}
+</div>
+
+<div class="modal fade" id="rejectModal" tabindex="-1" aria-labelledby="rejectTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <form class="modal-content" hx-disabled-elt="find button[type=submit]" hx-post="{% url 'staff:kitchen_reject' %}" hx-target="#queue-list" hx-swap="innerHTML"
+          hx-on::after-request="if(event.detail.successful) bootstrap.Modal.getInstance(document.getElementById('rejectModal')).hide()">
+      {% csrf_token %}
+      <input type="hidden" name="order_id" id="rejectOrderId">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="rejectTitle"><i class="bi bi-x-octagon text-danger" aria-hidden="true"></i> Reject Order <span id="rejectOrderLabel" class="tnum"></span></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-body-secondary">The customer will see this reason on their order status page. A reason is required.</p>
+        <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Common reasons">
+          <button type="button" class="btn btn-outline-secondary rounded-pill reason-chip">Out of stock</button>
+          <button type="button" class="btn btn-outline-secondary rounded-pill reason-chip">Kitchen closing</button>
+          <button type="button" class="btn btn-outline-secondary rounded-pill reason-chip">Duplicate order</button>
+        </div>
+        <label for="rejectReason" class="form-label fw-semibold">Reason <span class="text-danger" aria-hidden="true">*</span></label>
+        <textarea class="form-control" id="rejectReason" name="reason" rows="3" required autocomplete="off" placeholder="e.g. Out of cold brew until noon…"></textarea>
+              </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light btn-touch" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-danger btn-touch px-4"><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Reject Order</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  var modal = document.getElementById('rejectModal'), reason = document.getElementById('rejectReason');
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('.btn-reject');
+    if (b) {
+      document.getElementById('rejectOrderId').value = b.dataset.order;
+      document.getElementById('rejectOrderLabel').textContent = '#' + b.dataset.order + ' · Table ' + b.dataset.table;
+      reason.value = '';
+      document.querySelectorAll('.reason-chip').forEach(function (c) { c.classList.remove('active'); });
+      bootstrap.Modal.getOrCreateInstance(modal).show();
+    }
+    var chip = e.target.closest('.reason-chip');
+    if (chip) {
+      reason.value = chip.textContent.trim();
+      document.querySelectorAll('.reason-chip').forEach(function (c) { c.classList.toggle('active', c === chip); });
+    }
+  });
+</script>
+{% endblock %}

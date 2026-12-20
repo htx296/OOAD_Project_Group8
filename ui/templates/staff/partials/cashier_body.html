@@ -1,0 +1,30 @@
+{% load cafe %}
+{% include "staff/partials/flash.html" %}
+<div class="row g-2 g-md-3 mb-4">
+  {% include "staff/partials/kpi.html" with icon="bi-hourglass-split" label="Cash orders awaiting" value=kpi_awaiting %}
+  {% include "staff/partials/kpi.html" with icon="bi-check2-circle" label="Confirmed today" value=kpi_confirmed %}
+  {% include "staff/partials/kpi.html" with icon="bi-cash-stack" label="Cash collected today" value=kpi_collected|vnd %}
+</div>
+
+<section class="card border-0 shadow-sm mb-4" aria-labelledby="h-cash">
+  <h2 class="card-header bg-white fw-bold py-3 h6 mb-0" id="h-cash"><i class="bi bi-cash-coin text-primary" aria-hidden="true"></i> Awaiting Cash Payment</h2>
+  <div class="table-responsive">
+    <table class="table table-stack align-middle mb-0">
+      <thead class="table-light"><tr><th scope="col">Table</th><th scope="col">Order</th><th scope="col">Items</th><th scope="col" class="text-end">Amount</th><th scope="col">Time Left</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+      <tbody>
+        {% for o in cash_orders %}
+        <tr>
+          <td class="cell-main" data-label="Table"><span class="table-number fs-4 d-none d-md-inline">{{ o.table }}</span><span class="d-md-none fw-bold tnum">Table {{ o.table }} · #{{ o.id }}</span></td>
+          <td class="fw-semibold d-none d-md-table-cell">#{{ o.id }}</td>
+          <td class="text-body-secondary small" style="max-width:220px" data-label="Items"><span class="clamp-2">{{ o.summary }}</span></td>
+          <td class="text-end price" data-label="Amount">{{ o.total|vnd }}</td>
+          <td data-label="Time Left"><span class="badge countdown fs-6 {% if o.deadline_secs < 120 %}text-bg-danger{% else %}text-bg-light border{% endif %}" data-secs="{{ o.deadline_secs }}"><i class="bi bi-stopwatch" aria-hidden="true"></i> <span>{{ o.deadline_left }}</span></span></td>
+          <td class="text-end cell-actions"><button class="btn btn-success btn-touch btn-cash text-nowrap" type="button" data-url="{% url 'staff:cashier_confirm' o.id %}" data-order="{{ o.id }}" data-table="{{ o.table }}" data-amount="{{ o.total|vnd }}"><i class="bi bi-check2-circle" aria-hidden="true"></i> Confirm Cash Received</button></td>
+        </tr>
+        {% empty %}<tr><td colspan="6" class="cell-empty"><div class="empty-state py-4" role="status"><i class="bi bi-cash-coin" aria-hidden="true"></i>{% if q %}<div class="title">No Matching Cash Order</div><p class="mb-0">Nothing found for “{{ q }}”. Check the table number or order ID and try again.</p>{% else %}<div class="title">No Cash Orders Waiting</div><p class="mb-0">Orders that customers will pay in cash show up here.</p>{% endif %}</div></td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+

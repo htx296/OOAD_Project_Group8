@@ -1,0 +1,36 @@
+{% load cafe %}
+<div class="d-flex align-items-center mb-3 text-body-secondary"><i class="bi bi-calendar3 me-2" aria-hidden="true"></i>Showing <strong class="mx-1 text-body tnum">{{ range_label }}</strong></div>
+<div class="row g-3 mb-3">
+  {% include "staff/manage/partials/kpi.html" with icon="bi-cash-stack" label="Total revenue" value=total|vnd delta=deltas.total %}
+  {% include "staff/manage/partials/kpi.html" with icon="bi-receipt" label="Orders" value=orders delta=deltas.orders %}
+  {% include "staff/manage/partials/kpi.html" with icon="bi-bag-check" label="Served orders" value=served delta=deltas.served %}
+  {% include "staff/manage/partials/kpi.html" with icon="bi-graph-up-arrow" label="Avg. order value" value=aov|vnd delta=deltas.aov %}
+  {% include "staff/manage/partials/kpi.html" with icon="bi-trophy" label="Top item" value=top_item small=True sub=top_sub %}
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 fw-bold mb-3">Daily revenue</h2><div class="chart-box"><canvas id="revChart" role="img" aria-label="Bar chart of daily revenue for {{ range_label }}. Total {{ total|vnd }}."></canvas></div></div></div></div>
+  <div class="col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 fw-bold mb-3">Revenue by Payment Method</h2><div class="chart-box" style="height:210px"><canvas id="payChart" role="img" aria-label="Doughnut chart of revenue by payment method; values are listed below."></canvas></div>
+    <ul class="list-unstyled small mt-3 mb-0">{% for s in split %}<li class="d-flex justify-content-between py-1"><span><i class="bi bi-circle-fill me-2" aria-hidden="true" style="color:{% cycle '#7a4b2a' '#c9915f' '#e6d2c0' %}"></i>{{ s.name }}</span><span class="text-body-secondary tnum">{{ s.value|vnd }} · {{ s.pct }}%</span></li>{% endfor %}</ul>
+  </div></div></div>
+</div>
+<div class="card border-0 shadow-sm"><div class="card-body">
+  <h2 class="h6 fw-bold mb-3">Top-Selling Items</h2>
+  <div class="table-responsive"><table class="table table-manage table-stack align-middle mb-0"><caption class="visually-hidden">Top-selling items</caption>
+    <thead><tr><th scope="col" style="width:48px">#</th><th scope="col">Item</th><th scope="col" style="width:34%">Units Sold</th><th scope="col" class="text-end">Revenue</th></tr></thead>
+    <tbody>{% for t in top %}<tr><td class="fw-bold text-body-secondary d-none d-md-table-cell">{{ forloop.counter }}</td><td class="fw-semibold cell-main"><span class="d-md-none text-body-secondary me-1">{{ forloop.counter }}.</span>{{ t.name }}</td>
+      <td data-label="Units Sold"><div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1" style="height:8px"><div class="progress-bar" style="width:{{ t.pct }}%;background:var(--cafe-primary)"></div></div><span class="small fw-semibold tnum" style="min-width:36px">{{ t.qty }}</span></div></td>
+      <td class="text-end price" data-label="Revenue">{{ t.revenue|vnd }}</td></tr>{% endfor %}</tbody></table></div>
+</div></div>
+<script>
+(function () {
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily; Chart.defaults.font.size = 13; Chart.defaults.animation = false;
+  ['revChart', 'payChart'].forEach(id => { const c = Chart.getChart(id); if (c) c.destroy(); });
+  const fmt = v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v;
+  new Chart('revChart', { type: 'bar', data: { labels: {{ labels|safe }}, datasets: [{ label: 'Revenue (₫)', data: {{ values|safe }}, backgroundColor: '#7a4b2a', borderRadius: 6, maxBarThickness: 48 }] },
+    options: { animation: false, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: fmt }, grid: { color: '#eee' } }, x: { grid: { display: false } } } } });
+  new Chart('payChart', { type: 'doughnut', data: { labels: {{ split_labels|safe }}, datasets: [{ data: {{ split_values|safe }}, backgroundColor: ['#7a4b2a', '#c9915f', '#e6d2c0'], borderWidth: 2 }] },
+    options: { animation: false, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { display: false } } } });
+})();
+</script>

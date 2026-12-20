@@ -1,0 +1,52 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC13 Manage Menu and Categories (1/2) - add or edit item and category
+actor ":Manager" as M
+boundary ":MenuManagementPage" as P
+control ":MenuController" as C
+entity ":MenuItem" as I
+entity ":Category" as G
+M -> P ++ : openMenuManagement()
+P -> C ++ : getMenuAndCategories()
+C -> G ++ : findAll()
+return categories
+loop for each category
+  C -> I ++ : findByCategory(categoryId)
+  return items
+end
+return records
+P -> M : displayRecords()
+M -> P : selectAction(Add / Edit)
+P -> M : displayChangeForm()
+M -> P : submitChange(data)
+P -> C ++ : saveChange(data)
+C -> C : validateNameAndPrice()
+alt valid data
+  alt menu item
+    C -> G ++ : exists(categoryId)
+    return valid / invalid
+    alt category exists
+      C -> I ++ : save(data)
+      return saved
+      C -> C : invalidateMenuCache()
+      C --> P : refreshedMenu
+      P -> M : showUpdatedMenu()
+    else else (invalid category, A1)
+      C --> P : validationErrors
+      P -> M : requestCorrection()
+    end
+  else category
+    C -> G ++ : save(data)
+    return saved
+    C -> C : invalidateMenuCache()
+    C --> P : refreshedMenu
+    P -> M : showUpdatedMenu()
+  end
+else else (missing name or invalid price, A1)
+  C --> P : validationErrors
+  P -> M : requestCorrection()
+end
+deactivate C
+deactivate P
+note over P : Delete, Toggle category and Cancel are shown in Fig 3.20b
+@enduml

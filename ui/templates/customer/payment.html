@@ -1,0 +1,89 @@
+{% extends "customer/base_customer.html" %}
+{% load cafe %}
+{% comment %} Boundary: V_PaymentPage (UC05 Pay for Order)
+  States: normal (countdown running) · ?demo=expired (deadline T passed → order Cancelled). {% endcomment %}
+{% block title %}Payment{% endblock %}
+{% block topbar %}
+<header class="customer-topbar px-2 pb-2 d-flex align-items-center gap-2">
+  {% url 'ordering:status_order' order.id as back %}
+  {% include "customer/partials/_back_topbar.html" with back_url=back back_label="Back to Order Status" title="Payment" subtitle=order_label %}
+</header>
+{% endblock %}
+{% block content %}
+{% if expired %}
+<div class="p-3 has-bottom-bar bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))">
+  <div class="card border-0 shadow-sm"><div class="card-body app-empty">
+    <div class="app-empty-icon" style="background:#f8d7da;color:#842029"><i class="bi bi-alarm" aria-hidden="true"></i></div>
+    <span class="badge status status-cancelled mb-2">Cancelled</span>
+    <h2 class="h5 fw-bold">Payment time ran out</h2>
+    <p class="text-body-secondary mb-0">Order #{{ order.id }} was not paid within {{ window }}&nbsp;minutes, so it was cancelled and you have not been charged. Please order again.</p>
+  </div></div>
+  <div class="bottom-bar"><a href="{% url 'ordering:menu' %}" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold d-flex align-items-center justify-content-center">Order Again</a></div>
+</div>
+{% else %}
+<form method="post" class="p-3 has-bottom-bar bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))">
+  {% csrf_token %}
+  <div class="card border-0 shadow-sm mb-3 text-center">
+    <div class="card-body py-4">
+      <span class="badge status status-awaiting-payment mb-2"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Confirmed by Kitchen</span>
+      <div class="text-body-secondary small">Pay within {{ window }}&nbsp;minutes</div>
+      <div id="countdown" role="timer" aria-live="off" class="countdown display-4 text-danger lh-1 my-1" data-start="{{ seconds_left }}" data-total="{{ window|mul:60 }}">{{ seconds_left|divmod_mmss }}</div>
+      <div class="progress mx-auto my-2" style="height:6px;max-width:220px" role="presentation"><div id="cd-bar" class="progress-bar bg-danger" style="width:97%"></div></div>
+      <hr class="mx-4">
+      <div class="text-body-secondary small">Amount to pay</div>
+      <div class="fs-2 fw-bold price">{{ order.total|vnd }}</div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3">
+    <button class="btn text-start d-flex justify-content-between align-items-center p-3 btn-touch" type="button" data-bs-toggle="collapse" data-bs-target="#summary" aria-expanded="false" aria-controls="summary">
+      <span class="fw-semibold"><i class="bi bi-receipt me-2" aria-hidden="true"></i>Order Summary <span class="text-body-secondary fw-normal tnum">({{ line_count }} item{{ line_count|pluralize }} · {{ item_count }} unit{{ item_count|pluralize }})</span></span><i class="bi bi-chevron-down" aria-hidden="true"></i>
+    </button>
+    <div id="summary" class="collapse"><div class="card-body pt-0">
+      {% for l in lines %}
+      <div class="d-flex gap-2 small py-1"><span class="tnum fw-semibold">{{ l.qty }}×</span><span class="min-w-0 text-break">{{ l.name }}{% if l.note %}<br><span class="text-body-secondary">{{ l.note }}</span>{% endif %}</span></div>
+      {% endfor %}
+    </div></div>
+  </div>
+
+  <fieldset class="border-0 p-0 m-0">
+    <legend class="h6 fw-bold mb-2 float-none">Payment Method</legend>
+    {% for key, icon, title, desc in methods %}
+    <label class="card border-0 shadow-sm mb-2 pay-method press" style="cursor:pointer">
+      <div class="card-body d-flex align-items-center gap-3 py-3">
+        <span class="item-thumb flex-shrink-0" style="width:48px;height:48px;flex-basis:48px;font-size:1.4rem" aria-hidden="true"><i class="bi {{ icon }}"></i></span>
+        <div class="flex-grow-1 lh-sm min-w-0"><div class="fw-semibold">{{ title }}</div><div class="small text-body-secondary">{{ desc }}</div></div>
+        <input class="form-check-input fs-4 m-0 flex-shrink-0" type="radio" name="method" value="{{ key }}" {% if key == method %}checked{% endif %}>
+      </div>
+    </label>
+    {% endfor %}
+  </fieldset>
+  <p class="small text-body-secondary mt-3 mb-0"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Non-cash payments are simulated in this prototype.</p>
+
+  <div class="bottom-bar">
+    <button type="submit" id="pay-btn" data-loading-text="Processing…" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold">Pay {{ order.total|vnd }}</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}
+{% block extra_js %}{% if not expired %}
+<script>
+  (function () {
+    var cd = document.getElementById('countdown'), left = +cd.dataset.start, total = +cd.dataset.total;
+    function tick() {
+      var m = String(Math.floor(left / 60)).padStart(2, '0'), s = String(left % 60).padStart(2, '0');
+      cd.textContent = m + ':' + s;
+      document.getElementById('cd-bar').style.width = Math.max(0, left / total * 100) + '%';
+      if (left > 0) left--;
+    }
+    tick(); setInterval(tick, 1000);
+    var btn = document.getElementById('pay-btn'), amount = '{{ order.total|vnd }}';
+    function label() {
+      var v = document.querySelector('input[name=method]:checked');
+      btn.innerHTML = v && v.value === 'cash' ? 'Confirm &amp; Pay at Counter' : 'Pay ' + amount;
+    }
+    document.querySelectorAll('input[name=method]').forEach(function (r) { r.addEventListener('change', label); });
+    label();
+  })();
+</script>
+{% endif %}{% endblock %}

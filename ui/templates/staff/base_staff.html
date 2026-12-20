@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% comment %}
+  Staff shell — Kitchen, Cashier, Manager. Built ONCE here; screens only fill blocks.
+  Context: user (name, role), active_nav, nav_items (role-based, from config/nav.py).
+  >= lg (992px): fixed sidebar.  < lg (tablet portrait / phone): sticky top bar (menu → offcanvas with account + log out)
+  and a bottom tab bar with the role's pages (safe-area aware).
+  Flash messages from HTMX actions are pushed into #flash-region (aria-live) via hx-swap-oob (partials/flash.html).
+  Destructive buttons: put data-confirm="…" (+ optional data-confirm-title / data-confirm-label) next to hx-post → shared confirm sheet.
+{% endcomment %}
+{% block body_class %}bg-body-tertiary{% endblock %}
+{% block body %}
+<div class="d-flex">
+  <aside class="staff-sidebar d-none d-lg-flex flex-column p-3 flex-shrink-0" aria-label="Staff navigation">
+    <div class="d-flex align-items-center gap-2 text-white mb-4 px-1">
+      <span class="d-inline-grid rounded-3 bg-primary" style="width:36px;height:36px;place-items:center"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i></span>
+      <span class="fw-bold" translate="no">QR Cafe <small class="d-block fw-normal opacity-75" style="font-size:.75rem">Staff Portal</small></span>
+    </div>
+    <nav aria-label="Primary"><ul class="nav flex-column gap-1">
+      {% for item in nav_items %}
+      <li class="nav-item"><a class="nav-link d-flex align-items-center gap-2 {% if item.key == active_nav %}active{% endif %}" href="{{ item.url }}" {% if item.key == active_nav %}aria-current="page"{% endif %}>
+        <i class="bi {{ item.icon }}" aria-hidden="true"></i>{{ item.label }}
+        {% if item.badge %}<span class="badge rounded-pill text-bg-warning ms-auto tnum">{{ item.badge }}</span>{% endif %}</a></li>
+      {% endfor %}
+    </ul></nav>
+    <div class="mt-auto border-top border-secondary-subtle pt-3 text-white-50 small">
+      <div class="text-white fw-semibold">{{ user.name }}</div>
+      <div>{{ user.role }}</div>
+      <a href="{% url 'staff:login' %}" class="btn btn-sm btn-outline-light mt-2 w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log Out</a>
+    </div>
+  </aside>
+
+  <div class="staff-main flex-grow-1">
+    <header class="staff-topbar navbar bg-white border-bottom sticky-top flex-nowrap gap-2">
+      <button class="btn btn-outline-secondary btn-touch d-lg-none flex-shrink-0 px-3" type="button" data-bs-toggle="offcanvas" data-bs-target="#staffNav" aria-controls="staffNav" aria-label="Open Menu"><i class="bi bi-list" aria-hidden="true"></i></button>
+      <div class="titles flex-grow-1">
+        <h1 class="h5 mb-0 fw-bold text-truncate">{% block page_title %}{% endblock %}</h1>
+        <small class="text-body-secondary d-none d-sm-block text-truncate">{% block page_subtitle %}{% endblock %}</small>
+      </div>
+      <div class="ms-auto d-flex align-items-center gap-2 flex-shrink-0">
+        {% block header_actions %}{% endblock %}
+        <span class="badge text-bg-light border d-none d-md-inline"><i class="bi bi-person-circle" aria-hidden="true"></i> {{ user.name }} · {{ user.role }}</span>
+      </div>
+    </header>
+    <main id="main" class="p-3 p-md-4" tabindex="-1">
+      <div id="flash-region" aria-live="polite" role="status"></div>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<nav class="staff-bottomnav d-lg-none" aria-label="Primary">
+  {% for item in nav_items %}
+  <a href="{{ item.url }}" {% if item.key == active_nav %}class="active" aria-current="page"{% endif %}>
+    <i class="bi {{ item.icon }}" aria-hidden="true"></i><span class="text-truncate w-100 text-center px-1">{{ item.short }}</span>
+    {% if item.badge %}<span class="badge rounded-pill text-bg-warning tnum">{{ item.badge }}<span class="visually-hidden"> pending</span></span>{% endif %}</a>
+  {% endfor %}
+</nav>
+
+<div class="offcanvas offcanvas-start staff-sidebar text-white" tabindex="-1" id="staffNav" aria-labelledby="staffNavTitle">
+  <div class="offcanvas-header" style="padding-top:calc(1rem + env(safe-area-inset-top))">
+    <h2 class="offcanvas-title h6 fw-bold mb-0" id="staffNavTitle" translate="no">QR Cafe · Staff</h2>
+    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close Menu"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column" style="padding-bottom:calc(1rem + env(safe-area-inset-bottom))">
+    <ul class="nav flex-column gap-1">
+      {% for item in nav_items %}<li class="nav-item"><a class="nav-link d-flex align-items-center gap-2 py-3 {% if item.key == active_nav %}active{% endif %}" href="{{ item.url }}"><i class="bi {{ item.icon }}" aria-hidden="true"></i> {{ item.label }}
+        {% if item.badge %}<span class="badge rounded-pill text-bg-warning ms-auto tnum">{{ item.badge }}</span>{% endif %}</a></li>{% endfor %}
+    </ul>
+    <div class="mt-auto border-top border-secondary-subtle pt-3 small text-white-50">
+      <div class="text-white fw-semibold">{{ user.name }}</div><div>{{ user.role }}</div>
+      <a href="{% url 'staff:login' %}" class="btn btn-outline-light btn-touch mt-2 w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log Out</a>
+    </div>
+  </div>
+</div>
+
+<!-- Shared confirmation sheet for destructive HTMX actions (any element with data-confirm) -->
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content border-0 shadow">
+    <div class="modal-header"><h2 class="modal-title h5" id="confirmTitle">Are You Sure?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+    <div class="modal-body" id="confirmText"></div>
+    <div class="modal-footer"><button type="button" class="btn btn-light btn-touch" data-bs-dismiss="modal">Keep It</button>
+      <button type="button" class="btn btn-danger btn-touch px-4" id="confirmOk">Confirm</button></div>
+  </div></div>
+</div>
+<script>
+  document.addEventListener('htmx:confirm', function (e) {
+    var el = e.detail.elt;
+    if (!el.dataset || !el.dataset.confirm) return;
+    e.preventDefault();
+    var m = document.getElementById('confirmModal'), ok = document.getElementById('confirmOk');
+    document.getElementById('confirmTitle').textContent = el.dataset.confirmTitle || 'Are You Sure?';
+    document.getElementById('confirmText').textContent = el.dataset.confirm;
+    ok.textContent = el.dataset.confirmLabel || 'Confirm';
+    var modal = bootstrap.Modal.getOrCreateInstance(m);
+    var go = function () { ok.removeEventListener('click', go); modal.hide(); e.detail.issueRequest(true); };
+    ok.addEventListener('click', go);
+    m.addEventListener('hidden.bs.modal', function () { ok.removeEventListener('click', go); }, { once: true });
+    modal.show();
+  });
+</script>
+{% endblock %}

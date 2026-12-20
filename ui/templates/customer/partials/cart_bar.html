@@ -1,0 +1,13 @@
+{% load cafe %}
+{# Menu bottom bar: [count badge + total] on the left, one primary action on the right #}
+<div id="cart-bar" class="bottom-bar">
+  {% if cart_count %}
+  <a href="{% url 'ordering:cart' %}" class="btn btn-primary btn-touch w-100 d-flex align-items-center justify-content-between rounded-pill ps-3 pe-3 gap-2" aria-label="View Cart, {{ cart_count }} item{{ cart_count|pluralize }}, {{ cart_total|vnd }}">
+    <span class="d-flex align-items-center gap-2 min-w-0"><span class="cart-bar-badge" aria-hidden="true">{{ cart_count }}</span><span class="fw-semibold tnum text-nowrap">{{ cart_total|vnd }}</span></span>
+    <span class="fw-semibold text-nowrap">View Cart <i class="bi bi-chevron-right" aria-hidden="true"></i></span>
+  </a>
+  {% else %}
+  <button type="button" class="btn btn-primary btn-touch w-100 rounded-pill" disabled><i class="bi bi-bag me-2" aria-hidden="true"></i>Your Cart Is Empty</button>
+  {% endif %}
+</div>
+{% if toast_msg %}{% include "customer/partials/toast.html" %}{% endif %}

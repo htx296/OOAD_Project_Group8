@@ -1,0 +1,25 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC05 A3 Payment deadline expiry
+control ":PaymentController" as PC
+entity ":Order" as O
+entity ":Payment" as P
+entity ":Notification" as N
+
+[o->> PC ++ : expireUnpaidOrders()
+note over PC : triggered by the :APScheduler timer
+PC -> O ++ : findExpired()
+return expiredOrders
+loop for each expired order
+  PC -> O ++ : markCancelled()
+  return cancelled
+  opt cancelled (order still Awaiting Payment)
+    PC -> P ++ : markCancelled()
+    return cancelled
+    PC -> N ++ : notifyCancellation(orderId)
+    return notified
+  end
+end
+note over PC, O : markCancelled() is atomic: an order paid in the meantime is no longer\nAwaiting Payment, so it is left unchanged.
+deactivate PC
+@enduml

@@ -1,0 +1,68 @@
+{% extends "customer/base_customer.html" %}
+{% load cafe %}
+{% comment %} Boundary: V_ItemDetailView (UC02 View Digital Menu, UC03 Manage Cart) {% endcomment %}
+{% block title %}{{ item.name }}{% endblock %}
+{% block topbar %}
+<header class="customer-topbar px-2 pb-2 d-flex align-items-center gap-2">
+  {% url 'ordering:menu' as menu_url %}
+  {% include "customer/partials/_back_topbar.html" with back_url=menu_url back_label="Back to Menu" title="Item Details" %}
+  <a href="{% url 'ordering:cart' %}" class="btn btn-light icon-btn ms-auto position-relative" aria-label="Cart{% if cart_count %}, {{ cart_count }} item{{ cart_count|pluralize }}{% endif %}">
+    <i class="bi bi-bag fs-5" aria-hidden="true"></i>{% if cart_count %}<span class="position-absolute badge rounded-pill bg-primary tnum" style="top:2px;right:0" aria-hidden="true">{{ cart_count }}</span>{% endif %}
+  </a>
+</header>
+{% endblock %}
+{% block content %}
+<form method="post" action="{% url 'ordering:cart_add' item.id %}" class="has-bottom-bar">
+  {% csrf_token %}
+  <div class="item-thumb lg {% if not item.is_available %}sold-out{% endif %}">{% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}" width="480" height="220" fetchpriority="high">{% else %}<i class="bi {{ item.icon }}" aria-hidden="true"></i>{% endif %}</div>
+  <div class="p-3">
+    <span class="badge bg-primary-subtle text-primary-emphasis mb-2"><i class="bi {{ category.icon }} me-1" aria-hidden="true"></i>{{ category.name }}</span>
+    <div class="d-flex justify-content-between align-items-start gap-3">
+      <h2 class="h4 fw-bold mb-1 min-w-0 text-break">{{ item.name }}</h2>
+      <div class="price fs-5">{{ item.price|vnd }}</div>
+    </div>
+    <p class="text-body-secondary mb-3">{{ item.description }}</p>
+
+    {% if item.is_available %}
+    <div class="d-flex align-items-center justify-content-between py-3 border-top border-bottom">
+      <label for="qty" class="fw-semibold">Quantity</label>
+      <div class="d-flex align-items-center gap-3">
+        <button type="button" class="btn btn-outline-secondary icon-btn" id="qty-minus" aria-label="Decrease quantity"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+        <input type="text" inputmode="numeric" pattern="[0-9]*" name="quantity" id="qty" value="{{ qty }}" maxlength="2" autocomplete="off"
+               class="form-control text-center fw-bold fs-5 p-0 border-0 bg-transparent tnum" style="width:2.5rem;min-height:44px">
+        <button type="button" class="btn btn-outline-primary icon-btn" id="qty-plus" aria-label="Increase quantity"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+      </div>
+    </div>
+    <div class="mt-3">
+      <label for="note" class="form-label fw-semibold"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Special Note <span class="text-body-secondary fw-normal">(optional)</span></label>
+      <textarea id="note" name="note" rows="3" maxlength="200" autocomplete="off" class="form-control" placeholder="e.g. less sugar, less ice…">{{ note }}</textarea>
+    </div>
+    {% else %}
+    <div class="alert alert-secondary d-flex gap-2 align-items-center"><i class="bi bi-slash-circle fs-5" aria-hidden="true"></i><div><strong>Sold out right now.</strong><br><span class="small">Pick another item, or check back soon — the kitchen marks it available again when it is restocked.</span></div></div>
+    {% endif %}
+  </div>
+  <div class="bottom-bar">
+    {% if item.is_available %}
+    <button type="submit" data-loading-text="Adding…" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold d-flex justify-content-between align-items-center px-4">
+      <span><i class="bi bi-bag-plus me-2" aria-hidden="true"></i>Add to Cart</span><span id="add-total" class="tnum" data-price="{{ item.price }}">{{ item.price|mul:qty|vnd }}</span>
+    </button>
+    {% else %}
+    <a href="{% url 'ordering:menu' %}" class="btn btn-outline-primary btn-touch w-100 rounded-pill d-flex align-items-center justify-content-center">Back to Menu</a>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var q = document.getElementById('qty'); if (!q) return;
+    var t = document.getElementById('add-total'), p = +t.dataset.price, fmt = new Intl.NumberFormat('en-US');
+    function clamp(v) { v = parseInt(v, 10); return isNaN(v) ? 1 : Math.min(20, Math.max(1, v)); }
+    function render() { q.value = clamp(q.value); t.textContent = fmt.format(p * q.value) + ' ₫'; }
+    document.getElementById('qty-minus').onclick = function () { q.value = clamp(q.value) - 1; render(); };
+    document.getElementById('qty-plus').onclick = function () { q.value = clamp(q.value) + 1; render(); };
+    q.addEventListener('change', render); q.addEventListener('blur', render);
+    q.addEventListener('focus', function () { q.select(); });
+  })();
+</script>
+{% endblock %}

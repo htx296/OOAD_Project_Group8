@@ -1,0 +1,53 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC14 Manage Staff Accounts
+actor ":Manager" as M
+boundary ":StaffAccountPage" as P
+control ":StaffController" as C
+entity ":StaffAccount" as S
+entity ":Role" as R
+entity ":Session" as SE
+control ":AssignmentService" as AS
+M -> P ++ : openStaffAccountList()
+P -> C ++ : getStaffAccounts()
+C -> C : checkManagerPermission()
+alt Manager permission granted
+  C -> S ++ : findAll()
+  return accounts, roles
+  C --> P : accountList
+  P -> M : displayAccountsAndRoles()
+  M -> P : selectCreateOrUpdate(details, role)
+  P -> C : saveAccount(details, roleId)
+  C -> S ++ : isUsernameUnique(username, excludeStaffId)
+  return uniqueResult
+  C -> C : validateRequiredFields()
+  alt valid data and unique username
+    C -> R ++ : getRole(roleId)
+    return role
+    opt new password entered
+      C -> C : hashPassword()
+    end
+    C -> S ++ : save(account)
+    return saved
+    opt account deactivated or role changed
+      C -> SE ++ : invalidateAll(staffId)
+      return done
+    end
+    opt deactivated staff is a Waiter
+      C -> AS ++ : reassignOpenTasks(staffId)
+      return done
+    end
+    C --> P : savedAccount
+    P -> M : showAccountAndRole()
+  else else (duplicate username or incomplete data, A1)
+    C --> P : validationErrors
+    P -> M : showCorrectionRequired()
+  end
+else no Manager permission (A2)
+  C --> P : accessDenied
+  P -> M : denyAccess()
+end
+deactivate C
+deactivate P
+note over C, SE : A3: deactivating an account sets is_active to false; historical references are kept\nall its sessions are invalidated, and a deactivated Waiter's open tasks are reassigned (UC10 A4).
+@enduml

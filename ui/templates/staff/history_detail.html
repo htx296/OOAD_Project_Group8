@@ -1,0 +1,48 @@
+{% extends "staff/base_staff.html" %}
+{% comment %} Boundary: V_HistoryDetailView (UC12 — order detail, payment record, status timeline) {% endcomment %}
+{% load cafe %}
+{% block title %}Order #{{ o.id }}{% endblock %}
+{% block page_title %}Order #{{ o.id }}{% endblock %}
+{% block page_subtitle %}Table {{ o.table }} · {{ o.created }} today{% endblock %}
+{% block header_actions %}<a href="{% url 'staff:history' %}" class="btn btn-outline-secondary btn-touch d-inline-flex align-items-center gap-1" aria-label="Back to History"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline">Back to History</span></a>{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white d-flex align-items-center justify-content-between py-3"><h2 class="fw-bold h6 mb-0">Items</h2><span class="badge status fs-6 {{ o.status|status_class }}">{{ o.status }}</span></div>
+      <div class="table-responsive"><table class="table align-middle mb-0">
+        <thead class="table-light"><tr><th scope="col">Item</th><th scope="col" class="text-center">Qty</th><th scope="col" class="text-end d-none d-sm-table-cell">Unit Price</th><th scope="col" class="text-end">Subtotal</th></tr></thead>
+        <tbody>{% for ln in lines %}<tr><td><div class="fw-semibold">{{ ln.name }}</div>{% if ln.note %}<small class="text-body-secondary"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ ln.note }}</small>{% endif %}</td>
+          <td class="text-center tnum">{{ ln.qty }}</td><td class="text-end d-none d-sm-table-cell tnum">{{ ln.unit|vnd }}</td><td class="text-end tnum">{{ ln.subtotal|vnd }}</td></tr>{% endfor %}</tbody>
+        <tfoot><tr><th colspan="2" class="text-end d-sm-none">Total</th><th colspan="3" class="text-end d-none d-sm-table-cell">Total</th><th class="text-end price fs-5">{{ o.total|vnd }}</th></tr></tfoot>
+      </table></div>
+    </div>
+    {% if o.reason %}
+    <div class="alert alert-danger d-flex gap-2"><i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i><div><strong>{% if o.status == 'Rejected' %}Rejection reason{% else %}Cancellation reason{% endif %}:</strong> {{ o.reason }}</div></div>
+    {% endif %}
+    <div class="card border-0 shadow-sm">
+      <h2 class="card-header bg-white fw-bold py-3 h6 mb-0">Payment Record</h2>
+      <div class="card-body"><dl class="row mb-0">
+        <dt class="col-sm-4 text-body-secondary fw-normal">Method</dt><dd class="col-sm-8">{{ payment.method }}</dd>
+        <dt class="col-sm-4 text-body-secondary fw-normal">Amount</dt><dd class="col-sm-8 price tnum">{{ payment.amount|vnd }}</dd>
+        <dt class="col-sm-4 text-body-secondary fw-normal">Payment Status</dt><dd class="col-sm-8">{{ payment.status }}</dd>
+        <dt class="col-sm-4 text-body-secondary fw-normal">Reference</dt><dd class="col-sm-8 mb-0 text-break">{{ payment.ref }}</dd>
+      </dl></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <h2 class="card-header bg-white fw-bold py-3 h6 mb-0">Status Timeline</h2>
+      <div class="card-body">
+        <ol class="tracker" aria-label="Order status history">
+          {% for e in timeline %}
+          <li class="{% if forloop.last %}current{% else %}done{% endif %}"><span class="dot"><i aria-hidden="true" class="bi {% if e.status == 'Rejected' or e.status == 'Cancelled' %}bi-x{% else %}bi-check{% endif %}"></i></span>
+            <div class="d-flex justify-content-between"><span class="badge status {{ e.status|status_class }}">{{ e.status }}</span><small class="text-body-secondary">{{ e.time }}</small></div>
+            <div class="small text-body-secondary mt-1">{{ e.note }}</div></li>
+          {% endfor %}
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

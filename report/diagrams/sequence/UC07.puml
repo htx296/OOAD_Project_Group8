@@ -1,0 +1,58 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC07 Review Order
+actor ":Kitchen" as K
+boundary ":OrderReviewPage" as RP
+control ":ReviewController" as RC
+entity ":Order" as O
+entity ":Notification" as N
+
+K -> RP ++ : openPendingOrder(orderId)
+RP -> RC ++ : getOrder(orderId)
+RC -> O ++ : findById(orderId)
+return order details
+return orderDetails
+RP -> K : displayOrderDetails()
+note right of RP : Kitchen assesses fulfilment
+alt Confirm
+  K -> RP : selectConfirm()
+  RP -> RC ++ : confirmOrder(orderId)
+  RC -> O ++ : findById(orderId)
+  return status
+  alt status is Pending
+    RC -> O ++ : setStatus(AwaitingPayment)
+    RC -> O : startPaymentDeadline()
+    deactivate O
+    RC -> N ++ : notify(total, paymentOptions)
+    deactivate N
+    RC --> RP : confirmed
+  else status already changed (A3)
+    RC --> RP : current status (changed)
+    RP -> K : displayUpdatedState()
+  end
+  deactivate RC
+else Reject
+  K -> RP : selectReject(reason)
+  RP -> RC ++ : rejectOrder(orderId, reason)
+  RC -> RC : validateReason(reason)
+  alt reason provided
+    RC -> O ++ : findById(orderId)
+    return status
+    alt status is Pending
+      RC -> O ++ : setStatus(Rejected)
+      RC -> O : saveReason(reason)
+      deactivate O
+      RC -> N ++ : notifyRejection(reason)
+      deactivate N
+      RC --> RP : rejected
+    else status already changed (A3)
+      RC --> RP : current status (changed)
+      RP -> K : displayUpdatedState()
+    end
+  else reason is empty (A2)
+    RC --> RP : reasonRequired
+    RP -> K : requestReason()
+  end
+  deactivate RC
+end
+@enduml

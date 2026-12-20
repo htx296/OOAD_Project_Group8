@@ -1,0 +1,161 @@
+[
+ {
+  "url": "/staff/kitchen/queue/",
+  "out": "screenshots/review/k1_queue_full.png",
+  "device": "tablet",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/queue/",
+  "out": "screenshots/review/k1b_queue_reject_modal_full.png",
+  "device": "tablet",
+  "wait": 700,
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/prep/",
+  "out": "screenshots/review/k2_prep_full.png",
+  "device": "tablet",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/availability/",
+  "out": "screenshots/review/k3_availability_full.png",
+  "device": "tablet",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/cashier/",
+  "out": "screenshots/review/ca1_cashier_full.png",
+  "device": "tablet",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/history/",
+  "out": "screenshots/review/ca2_history_full.png",
+  "device": "desktop",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/history/1038/",
+  "out": "screenshots/review/ca3_history_detail_full.png",
+  "device": "desktop",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/menu/",
+  "out": "screenshots/review/m1_menu_full.png",
+  "device": "desktop",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/menu/",
+  "out": "screenshots/review/m1b_menu_add_modal_full.png",
+  "device": "desktop",
+  "wait": 700,
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/menu/?tab=categories",
+  "out": "screenshots/review/m1c_categories_full.png",
+  "device": "desktop",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/accounts/",
+  "out": "screenshots/review/m2_accounts_full.png",
+  "device": "desktop",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/accounts/",
+  "out": "screenshots/review/m2b_accounts_create_modal_full.png",
+  "device": "desktop",
+  "wait": 700,
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/reports/",
+  "out": "screenshots/review/m3_reports_full.png",
+  "device": "desktop",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/queue/",
+  "out": "screenshots/review/k1p_queue_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/cashier/",
+  "out": "screenshots/review/ca1p_cashier_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/menu/",
+  "out": "screenshots/review/m1p_menu_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/queue/?demo=empty",
+  "out": "screenshots/review/k1c_queue_empty_full.png",
+  "device": "tablet",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/prep/",
+  "out": "screenshots/review/k2_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/availability/",
+  "out": "screenshots/review/k3_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/history/",
+  "out": "screenshots/review/ca2_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/history/1038/",
+  "out": "screenshots/review/ca3_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/accounts/",
+  "out": "screenshots/review/m2_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/reports/",
+  "out": "screenshots/review/m3_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/manage/menu/?tab=categories",
+  "out": "screenshots/review/m1c_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/cashier/?demo=empty",
+  "out": "screenshots/review/ca1c_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/history/?demo=empty",
+  "out": "screenshots/review/ca2c_phone_full.png",
+  "device": "phone",
+  "fullPage": true
+ }
+]

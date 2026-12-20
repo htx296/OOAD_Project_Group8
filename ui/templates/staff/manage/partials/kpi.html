@@ -1,0 +1,8 @@
+<div class="col-6 col-xl">
+  <div class="card kpi-card border-0 shadow-sm h-100"><div class="card-body">
+    <div class="d-flex align-items-center gap-3 mb-2"><div class="kpi-icon flex-shrink-0"><i class="bi {{ icon }}" aria-hidden="true"></i></div><div class="small text-body-secondary min-w-0">{{ label }}</div></div>
+    <div class="{% if small %}fs-6 mt-3 pt-1 clamp-2{% else %}fs-4 text-nowrap{% endif %} fw-bold lh-sm tnum">{{ value }}</div>
+    {% if delta %}<div class="small mt-1 trend-up"><i class="bi bi-arrow-up-short" aria-hidden="true"></i>{{ delta }}% <span class="text-body-secondary">vs prev.</span></div>
+    {% else %}<div class="small mt-1 text-body-secondary tnum">{{ sub }}</div>{% endif %}
+  </div></div>
+</div>

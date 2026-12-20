@@ -1,0 +1,46 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC08 Update Preparation Status
+actor ":Kitchen" as K
+boundary ":PreparationPage" as PG
+control ":PreparationController" as PC
+entity ":Order" as O
+control ":AssignmentService" as AS
+
+K -> PG ++ : selectPaidOrder(orderId)
+PG -> PC ++ : getOrder(orderId)
+PC -> O ++ : findById(orderId)
+return status, payment state
+PC -> PC : verifyPreparable()
+alt order is Paid or Preparing
+  PC --> PG : allowPreparation
+  PG -> K : displayOrderDetails()
+  alt order is Paid
+    K -> PG : startPreparation()
+    PG -> PC : startPreparing(orderId)
+    PC -> O ++ : setStatus(Preparing)
+    deactivate O
+    PC --> PG : status = Preparing
+    PG -> K : showPreparing()
+  else order is Preparing
+    note over PG, PC : Set Preparing is skipped
+  end
+  K -> PG : selectReady()
+  PG -> PC : markReady(orderId)
+  PC -> O ++ : findById(orderId)
+  return status
+  alt status is Preparing
+    PC -> O ++ : setStatus(Ready)
+    deactivate O
+    PC ->> AS : assignWaiter(orderId)
+    PC --> PG : status = Ready
+    PG -> K : showReady()
+  else else (repeated or stale update, A2)
+    PC --> PG : currentStatus
+    PG -> K : displayCurrentStatus()
+  end
+else unpaid, rejected or cancelled (A1)
+  PC --> PG : preparationDenied
+  PG -> K : showErrorMessage(message)
+end
+@enduml

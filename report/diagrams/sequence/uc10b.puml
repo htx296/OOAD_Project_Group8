@@ -1,0 +1,37 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC10 Serve Order (2/2) - delivery confirmation
+actor ":Waiter" as W
+boundary ":ServiceTaskPage" as P
+control ":ServiceController" as C
+entity ":Order" as O
+entity ":ServiceEvent" as E
+entity ":TableSession" as T
+W -> P ++ : confirmServed(orderId)
+P -> C ++ : confirmServed(orderId, waiterId)
+C -> O ++ : findById(orderId)
+return order
+C -> C : verifyAssignedWaiter()
+alt Waiter not assigned to the order (A2)
+  C --> P : accessDenied
+  P -> W : showErrorMessage(message)
+else already Served (A3)
+  C --> P : existing Served status
+  P -> W : showServedConfirmation()
+else assigned Waiter and order Ready
+  note over C, T : one transaction
+  C -> E ++ : markServed(servedAt)
+  return recorded
+  C -> O ++ : setStatus(Served)
+  return updated
+  opt payment Success
+    C -> T ++ : releaseLock()
+    return released
+  end
+  C --> P : true
+  P -> W : showServedConfirmation()
+end
+deactivate C
+deactivate P
+note over C, T : Order viewers see the Served status on their next refresh (UC06)
+@enduml

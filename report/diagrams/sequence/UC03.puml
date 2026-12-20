@@ -1,0 +1,66 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC03 Manage Cart
+actor ":Customer" as C
+boundary ":ItemDetailView" as ID
+boundary ":CartPage" as CP
+control ":CartController" as CC
+entity ":MenuItem" as MI
+entity ":Cart" as CA
+entity ":CartItem" as CI
+
+opt customer adds an item
+  C -> ID ++ : addToCart(itemId, qty, notes)
+  ID -> CC ++ : addItem(sessionId, itemId, qty, notes)
+  CC -> MI ++ : checkAvailability(itemId)
+  return available, price
+  alt item available
+    create CI
+    CC -> CI : <<create>>(itemId, qty, notes)
+    CC -> CA ++ : addItem(cartItem)
+    CA -> CA : recalculateTotal()
+    return cart
+    CC --> ID : cartSummary
+    ID -> C : showAddedItem()
+  else item sold out or unavailable
+    CC --> ID : itemUnavailable
+    ID -> C : showUnavailableMessage()
+  end
+  deactivate CC
+  deactivate ID
+end
+C -> CP ++ : openCart()
+CP -> CC ++ : getCart(sessionId)
+CC -> CA ++ : getItems()
+return cartItems (cartItemId, qty, notes), total
+return cartDetails
+CP -> C : displayCart()
+alt customer edits quantity or notes
+  C -> CP : editItem(cartItemId, qty, notes)
+  CP -> CC ++ : updateCart(cartItemId, qty, notes)
+  alt valid positive quantity
+    CC -> CA ++ : updateItem(cartItemId, qty, notes)
+    CA -> CA : recalculateTotal()
+    return cart
+    CC --> CP : updatedCart
+    CP -> C : displayUpdatedCart()
+  else invalid quantity (A1)
+    CC --> CP : invalidQuantity
+    CP -> C : requestValidQuantity()
+  end
+  deactivate CC
+else customer removes an item
+  C -> CP : removeItem(cartItemId)
+  CP -> CC ++ : removeItem(cartItemId)
+  CC -> CA ++ : removeItem(cartItemId)
+  CA -> CA : recalculateTotal()
+  return cart
+  CC --> CP : updatedCart
+  deactivate CC
+  opt cart is empty (A2)
+    CP -> C : showEmptyCart()
+    CP -> C : disableSubmit()
+  end
+  CP -> C : displayUpdatedCart()
+end
+@enduml

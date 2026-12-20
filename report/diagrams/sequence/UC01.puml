@@ -1,0 +1,53 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC01 Start Ordering Session
+actor ":Customer" as C
+boundary ":OrderingWebsite" as W
+control ":SessionController" as SC
+entity ":Table" as T
+entity ":TableSession" as TS
+entity "newSession:TableSession" as NS
+
+C -> W ++ : scanQR()
+C -> W : openLink(url)
+note over C, W : A2: if the website cannot be reached, the customer retries when connectivity is restored.
+W -> SC ++ : startSession(tableId, deviceToken)
+SC -> T ++ : findById(tableId)
+return table, status
+SC -> SC : validateTable(tableId)
+alt valid and available table
+  SC -> TS ++ : findActiveByTable(tableId)
+  return session, lockedBy
+  alt table locked by another device
+    SC --> W : tableInUse
+    W -> C : showTableInUse()\n"Please order from the first phone or ask staff"
+  else table free or locked by this device
+    alt session exists (resume)
+      SC -> TS ++ : acquireLock(deviceToken)
+      return locked
+      SC --> W : session (resumed)
+    else no session yet
+      create NS
+      SC -> NS : <<create>>(tableId, deviceToken)
+      note right of NS : the creating device acquires the table lock
+      SC --> W : session
+    end
+    opt customer enters contact details (step 4)
+      C -> W : enterNameAndPhone()
+      W -> SC ++ : saveContactInfo(sessionId, name, phone)
+      SC -> TS : saveContactInfo(name, phone)
+      note right of TS : sent to the resumed session, or to newSession if it was just created
+      SC --> W : saved
+      deactivate SC
+    end
+    note over C, W : or the customer skips this step
+    W -> C : displayMenu(table)
+  end
+else invalid or unavailable table (A1)
+  SC --> W : tableError
+  W -> C : showErrorMessage(message)
+end
+deactivate SC
+deactivate W
+note over C, TS : The lock is released when the order is Paid and Served, or after 15 minutes of inactivity.
+@enduml

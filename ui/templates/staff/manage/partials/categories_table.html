@@ -1,0 +1,26 @@
+<div class="table-responsive">
+<table class="table table-manage table-stack table-hover align-middle mb-0">
+  <caption class="visually-hidden">Categories</caption>
+  <thead><tr><th scope="col" style="width:64px"><span class="visually-hidden">Icon</span></th><th scope="col">Category</th><th scope="col">Items</th><th scope="col">State</th><th scope="col" class="text-end">Actions</th></tr></thead>
+  <tbody>
+  {% for c in categories %}
+  <tr class="{% if not c.is_active %}row-inactive{% endif %}">
+    <td class="d-none d-md-table-cell"><div class="item-thumb sm"><i class="bi {{ c.icon }}" aria-hidden="true"></i></div></td>
+    <td class="fw-semibold cell-main"><span class="d-inline-flex align-items-center gap-2"><span class="item-thumb sm d-md-none"><i class="bi {{ c.icon }}" aria-hidden="true"></i></span>{{ c.name }}</span></td>
+    <td data-label="Items" class="tnum">{{ c.item_count }}&nbsp;item{{ c.item_count|pluralize }}</td>
+    <td data-label="State">{% if c.is_active %}<span class="badge text-bg-light border text-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+    <td class="text-end text-nowrap cell-actions">
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-id="{{ c.id }}" data-name="{{ c.name }}" onclick="openCatModal(this)" aria-label="Rename {{ c.name }}"><i class="bi bi-pencil" aria-hidden="true"></i> Rename</button>
+      {% if c.is_active %}
+      <button class="btn btn-sm btn-outline-warning" type="button" hx-post="{% url 'management:category_toggle' c.id %}" hx-target="#cat-table" hx-disabled-elt="this"
+        data-confirm="All {{ c.item_count }} item{{ c.item_count|pluralize }} in “{{ c.name }}” will be hidden from customers until you activate it again." data-confirm-title="Deactivate Category?" data-confirm-label="Deactivate Category" aria-label="Deactivate {{ c.name }}"><i class="bi bi-eye-slash" aria-hidden="true"></i> Deactivate</button>
+      {% else %}
+      <button class="btn btn-sm btn-outline-success" type="button" hx-post="{% url 'management:category_toggle' c.id %}" hx-target="#cat-table" hx-disabled-elt="this" aria-label="Activate {{ c.name }}"><i class="bi bi-eye" aria-hidden="true"></i> Activate</button>
+      {% endif %}
+    </td>
+  </tr>
+  {% empty %}<tr><td colspan="5" class="cell-empty"><div class="empty-state" role="status"><i class="bi bi-tags" aria-hidden="true"></i><div class="title">No Categories Yet</div><p class="mb-0">Add a category before adding menu items.</p></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

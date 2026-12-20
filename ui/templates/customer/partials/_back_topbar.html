@@ -1,0 +1,3 @@
+{# Shared back-arrow top bar. Params: back_url, back_label, title, subtitle (optional); extra right-hand content via the caller block #}
+<a href="{{ back_url }}" class="btn btn-light icon-btn" aria-label="{{ back_label }}"><i class="bi bi-arrow-left fs-5" aria-hidden="true"></i></a>
+<div class="lh-sm min-w-0"><h1 class="h6 fw-semibold mb-0 text-truncate">{{ title }}</h1>{% if subtitle %}<small class="text-body-secondary d-block text-truncate">{{ subtitle }}</small>{% endif %}</div>

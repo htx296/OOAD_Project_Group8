@@ -1,0 +1,111 @@
+[
+{
+"url": "/menu/",
+"out": "screenshots/c1_menu.png"
+},
+{
+"url": "/menu/item/102/?qty=2&note=Less%20sugar,%20less%20ice",
+"out": "screenshots/c2_item_detail.png"
+},
+{
+"url": "/cart/",
+"out": "screenshots/c3_cart.png"
+},
+{
+"url": "/order/1052/pay/",
+"out": "screenshots/c4_payment.png"
+},
+{
+"url": "/order/status/",
+"out": "screenshots/c5_status.png"
+},
+{
+"url": "/order/status/?demo=rejected",
+"out": "screenshots/c5b_status_rejected.png"
+},
+{
+"url": "/staff/login/?demo=error",
+"out": "screenshots/s1_login.png",
+"device": "tablet"
+},
+{
+"url": "/staff/login/",
+"out": "screenshots/s1b_login_phone.png"
+},
+{
+"url": "/staff/kitchen/queue/",
+"out": "screenshots/k1_queue.png",
+"device": "tablet"
+},
+{
+"url": "/staff/kitchen/queue/",
+"out": "screenshots/k1b_queue_reject_modal.png",
+"device": "tablet",
+"click": ".btn-reject",
+"wait": 700
+},
+{
+"url": "/staff/kitchen/prep/",
+"out": "screenshots/k2_prep.png",
+"device": "tablet"
+},
+{
+"url": "/staff/kitchen/availability/",
+"out": "screenshots/k3_availability.png",
+"device": "tablet"
+},
+{
+"url": "/staff/cashier/",
+"out": "screenshots/ca1_cashier.png",
+"device": "tablet"
+},
+{
+"url": "/staff/history/",
+"out": "screenshots/ca2_history.png",
+"device": "desktop"
+},
+{
+"url": "/staff/history/1038/",
+"out": "screenshots/ca3_history_detail.png",
+"device": "desktop"
+},
+{
+"url": "/staff/waiter/tasks/",
+"out": "screenshots/w1_waiter_tasks.png"
+},
+{
+"url": "/staff/manage/menu/",
+"out": "screenshots/m1_menu.png",
+"device": "desktop"
+},
+{
+"url": "/staff/manage/menu/",
+"out": "screenshots/m1b_menu_add_modal.png",
+"device": "desktop",
+"click": "#btnAddItem",
+"wait": 700
+},
+{
+"url": "/staff/manage/menu/?tab=categories",
+"out": "screenshots/m1c_categories.png",
+"device": "desktop"
+},
+{
+"url": "/staff/manage/accounts/",
+"out": "screenshots/m2_accounts.png",
+"device": "desktop"
+},
+{
+"url": "/staff/manage/accounts/",
+"out": "screenshots/m2b_accounts_create_modal.png",
+"device": "desktop",
+"click": "#btnNewAccount",
+"wait": 700
+},
+{
+"url": "/staff/manage/reports/",
+"out": "screenshots/m3_reports.png",
+"device": "desktop",
+"fullPage": true
+}
+]

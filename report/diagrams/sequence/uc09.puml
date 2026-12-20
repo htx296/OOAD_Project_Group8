@@ -1,0 +1,43 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC09 Update Item Availability
+actor ":Kitchen" as K
+boundary ":ItemAvailabilityPage" as P
+control ":MenuController" as C
+entity ":MenuItem" as I
+K -> P ++ : openAvailabilityPanel()
+loop for each active category
+  P -> C ++ : getMenuItems(categoryId)
+  C -> I ++ : findByCategory(categoryId)
+  return items, availability
+  return activeItems
+end
+P -> K : displayItemList()
+deactivate P
+K -> P ++ : selectItem(itemId, status)
+P -> C ++ : setAvailability(itemId, status)
+C -> I ++ : findById(itemId)
+return item (is_active, is_available)
+alt item active and status changed
+  C -> I ++ : saveStatus(status)
+  return saved
+  C -> C : invalidateMenuCache()
+  C --> P : refreshedMenu
+  deactivate C
+  P -> K : showUpdatedStatus()
+else item deactivated by Manager (A1)
+  C --> P : rejected
+  deactivate C
+  P -> C ++ : getMenuItems(categoryId)
+  C -> I ++ : findByCategory(categoryId)
+  return items, availability
+  return activeItems
+  P -> K : showRefreshedList()
+else same as current status (A2)
+  C --> P : noChange
+  deactivate C
+  P -> K : showCurrentStatus()
+end
+deactivate P
+note over C, I : A3: items already in carts or Pending orders are rechecked at submission (UC04)\nand may still be rejected in UC07
+@enduml

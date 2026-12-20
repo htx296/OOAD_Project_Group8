@@ -1,0 +1,39 @@
+{% load cafe %}
+<div class="table-responsive">
+<table class="table table-manage table-stack table-hover align-middle mb-0">
+  <caption class="visually-hidden">Menu items</caption>
+  <thead><tr><th scope="col" style="width:64px"><span class="visually-hidden">Image</span></th><th scope="col">Item</th><th scope="col">Category</th><th scope="col" class="text-end">Price</th><th scope="col">Availability</th><th scope="col">State</th><th scope="col" class="text-end">Actions</th></tr></thead>
+  <tbody>
+  {% for it in items %}
+  <tr class="{% if not it.is_active %}row-inactive{% endif %}">
+    <td class="d-none d-md-table-cell"><div class="item-thumb sm"><i class="bi {{ it.icon }}" aria-hidden="true"></i></div></td>
+    <td class="cell-main"><div class="d-flex align-items-center gap-2"><div class="item-thumb sm d-md-none"><i class="bi {{ it.icon }}" aria-hidden="true"></i></div><div class="min-w-0"><div class="fw-semibold text-truncate">{{ it.name }}</div><div class="small text-body-secondary text-truncate" style="max-width:260px">{{ it.description }}</div></div></div></td>
+    <td data-label="Category">{{ it.category }}</td>
+    <td class="text-end price" data-label="Price">{{ it.price|vnd }}</td>
+    <td data-label="Availability">
+      <button class="btn btn-sm p-0 border-0" type="button" aria-label="{{ it.name }}: {% if it.is_available %}Available — mark as sold out{% else %}Sold out — mark as available{% endif %}" hx-post="{% url 'management:item_action' it.id 'available' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this">
+        {% if it.is_available %}<span class="badge text-bg-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Available</span>{% else %}<span class="badge text-bg-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Sold Out</span>{% endif %}</button>
+    </td>
+    <td data-label="State">{% if it.is_active %}<span class="badge text-bg-light border text-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+    <td class="text-end text-nowrap cell-actions">
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-id="{{ it.id }}" data-name="{{ it.name }}" data-category="{{ it.category_id }}" data-price="{{ it.price }}" data-desc="{{ it.description }}" data-avail="{% if it.is_available %}1{% else %}0{% endif %}" onclick="openItemModal(this)" aria-label="Edit {{ it.name }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="btn-lbl"> Edit</span></button>
+      {% if it.is_active %}
+      <button class="btn btn-sm btn-outline-warning" type="button" hx-post="{% url 'management:item_action' it.id 'active' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this"
+        data-confirm="“{{ it.name }}” will be hidden from the customer menu. You can activate it again at any time." data-confirm-title="Deactivate Item?" data-confirm-label="Deactivate Item" aria-label="Deactivate {{ it.name }}"><i class="bi bi-eye-slash" aria-hidden="true"></i> Deactivate</button>
+      {% else %}
+      <button class="btn btn-sm btn-outline-success" type="button" hx-post="{% url 'management:item_action' it.id 'active' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this" aria-label="Activate {{ it.name }}"><i class="bi bi-eye" aria-hidden="true"></i> Activate</button>
+      {% endif %}
+      {% if it.ever_ordered %}
+      <button class="btn btn-sm btn-outline-danger" type="button" disabled aria-disabled="true" title="Items that were already ordered can only be deactivated"><i class="bi bi-trash" aria-hidden="true"></i><span class="btn-lbl"> Delete</span></button>
+      {% else %}
+      <button class="btn btn-sm btn-outline-danger" type="button" hx-post="{% url 'management:item_action' it.id 'delete' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this"
+        data-confirm="“{{ it.name }}” has never been ordered, so it will be permanently deleted. This cannot be undone." data-confirm-title="Delete Item Permanently?" data-confirm-label="Delete Item" aria-label="Delete {{ it.name }}"><i class="bi bi-trash" aria-hidden="true"></i><span class="btn-lbl"> Delete</span></button>
+      {% endif %}
+    </td>
+  </tr>
+  {% empty %}<tr><td colspan="7" class="cell-empty"><div class="empty-state" role="status"><i class="bi bi-cup-hot" aria-hidden="true"></i><div class="title">{% if filtered %}No Items Match{% else %}No Menu Items Yet{% endif %}</div>
+    <p class="mb-0">{% if filtered %}Clear the search or filters to see all items.{% else %}Add your first item with the Add Item button.{% endif %}</p></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

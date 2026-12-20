@@ -1,0 +1,11 @@
+{% load cafe %}
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <div class="d-flex align-items-baseline gap-2"><span class="text-body-secondary small text-uppercase fw-semibold">Table</span><span class="fs-2 fw-bold lh-1 text-primary tnum">{{ o.table }}</span></div>
+  <div class="text-end small text-body-secondary"><div class="fw-semibold text-body">#{{ o.id }}</div><i class="bi bi-clock" aria-hidden="true"></i> {{ o.created }} · {{ o.wait_min }} min ago</div>
+</div>
+<ul class="list-unstyled mb-3">
+  {% for name, qty, note in o.items %}
+  <li class="py-1"><span class="fw-bold text-primary tnum">{{ qty }}×</span> <span class="fw-semibold">{{ name }}</span>
+    {% if note %}<div class="ms-4"><span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-normal text-wrap text-start"><i class="bi bi-chat-left-text" aria-hidden="true"></i> {{ note }}</span></div>{% endif %}</li>
+  {% endfor %}
+</ul>

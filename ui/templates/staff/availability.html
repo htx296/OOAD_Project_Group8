@@ -1,0 +1,31 @@
+{% extends "staff/base_staff.html" %}
+{% comment %} Boundary: V_ItemAvailabilityPage (UC09 Update Item Availability, Kitchen) {% endcomment %}
+{% block title %}Item Availability{% endblock %}
+{% block page_title %}Item Availability{% endblock %}
+{% block page_subtitle %}Mark items as Available or Sold Out{% endblock %}
+{% block header_actions %}<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle tnum">{{ sold_out_count }}&nbsp;sold&nbsp;out</span>{% endblock %}
+{% block content %}
+<div class="alert alert-info d-flex align-items-start gap-2 py-2"><i class="bi bi-info-circle-fill mt-1" aria-hidden="true"></i><span>Only availability can be changed here. Menu details are managed by the Manager.</span></div>
+
+<form id="avail-filters" method="get" class="card border-0 shadow-sm mb-3" hx-get="{% url 'staff:availability_list' %}" hx-target="#avail-list" hx-indicator="#avail-loading"
+      hx-trigger="input changed delay:250ms from:#q, change from:#cat, submit"
+      hx-on::after-request="history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(new FormData(this)))">
+  <div class="card-body row g-2 align-items-center">
+    <div class="col-12 col-md-7">
+      <label for="q" class="visually-hidden">Search menu items</label>
+      <div class="input-group input-group-lg"><span class="input-group-text bg-white"><i class="bi bi-search" aria-hidden="true"></i></span>
+        <input type="search" class="form-control" id="q" name="q" value="{{ f.q }}" placeholder="Search menu items, e.g. latte…" autocomplete="off" spellcheck="false"></div>
+    </div>
+    <div class="col-12 col-md-5">
+      <label for="cat" class="visually-hidden">Category</label>
+      <select class="form-select form-select-lg" id="cat" name="cat">
+        <option value="">All Categories</option>
+        {% for c in categories %}<option value="{{ c.id }}" {% if f.cat == c.id|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-12 small text-body-secondary htmx-indicator-inline" id="avail-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading…</div>
+  </div>
+</form>
+
+<div id="avail-list" class="list-loading">{% include "staff/partials/availability_list.html" %}</div>
+{% endblock %}

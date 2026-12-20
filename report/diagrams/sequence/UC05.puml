@@ -1,0 +1,65 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC05 Make Payment
+actor ":Customer" as C
+boundary ":PaymentPage" as PP
+control ":PaymentController" as PC
+entity ":Order" as O
+entity ":Payment" as P
+entity "cashPayment:Payment" as CPAY
+entity "newPayment:Payment" as NP
+entity ":TableSession" as TS
+
+C -> PP ++ : openPaymentRequest()
+PP -> PC ++ : getPaymentInfo(orderId)
+PC -> O ++ : findById(orderId)
+return status, deadline, tableSessionId, total
+return paymentInfo
+PP -> C : displayPaymentInfo(total, methods, remaining time)
+C -> PP : selectMethod(method)
+PP -> PC ++ : pay(orderId, sessionId, method)
+PC -> O ++ : findById(orderId)
+return status, deadline, tableSessionId
+PC -> PC : recheckPayable(order)
+alt order does not belong to the session (A2)
+  PC --> PP : accessDenied
+  PP -> C : denyDisclosure()
+else repeated request (A4)
+  PC --> PP : existing result
+  PP -> C : showExistingResult()
+else order not payable (A5)
+  PC --> PP : currentStatus
+  PP -> C : showCurrentStatus()
+else cash selected (A1)
+  create CPAY
+  PC -> CPAY : <<create>>(orderId, Cash, amount, status = Pending)
+  PC --> PP : cash payment pending (orderId, amount)
+  PP -> C : showCashInstruction(orderId, amount)\n"Please pay at the counter"
+  note over PC, O : Order stays Awaiting Payment; payment is completed in UC11.
+else non-cash method, payable (now < deadline)
+  PC -> PC : simulateSuccessfulPayment()
+  alt cash payment already exists for the order
+    PC -> P ++ : updateMethod(method)
+    return updated
+    PC -> P ++ : setStatus(Success)
+    return updated
+  else no payment yet
+    create NP
+    PC -> NP : <<create>>(orderId, method, amount, status = Success)
+  end
+  PC -> O ++ : setStatus(Paid)
+  deactivate O
+  opt order already Served
+    PC -> TS ++ : releaseLock()
+    deactivate TS
+  end
+  PC --> PP : paymentSuccess
+  PP -> C : notifyPaid()
+end
+deactivate PC
+deactivate PP
+note over C, P
+  A3: The order is payable while now < deadline (T = 10 minutes after confirmation). If the deadline
+  passes before payment, the order and pending payment are cancelled by the scheduled expiry check.
+end note
+@enduml

@@ -1,0 +1,16 @@
+{% load cafe %}
+<div class="card border-0 shadow-sm h-100 {% if not i.is_available %}border border-danger-subtle bg-danger-subtle bg-opacity-25{% endif %}" id="item-{{ i.id }}">
+  <div class="card-body d-flex align-items-center gap-3">
+    <div class="item-thumb {% if not i.is_available %}sold-out{% endif %}"><i class="bi {{ i.icon }}" aria-hidden="true"></i></div>
+    <div class="flex-grow-1 min-w-0">
+      <div class="fw-semibold text-truncate {% if not i.is_available %}text-decoration-line-through text-body-secondary{% endif %}">{{ i.name }}</div>
+      <div class="small text-body-secondary text-truncate">{{ i.category }} · <span class="price">{{ i.price|vnd }}</span></div>
+      <div class="mt-1">{% if i.is_available %}<span class="badge bg-success-subtle text-success-emphasis">Available</span>{% else %}<span class="badge text-bg-danger">Sold Out</span>{% endif %}</div>
+    </div>
+    <form hx-post="{% url 'staff:availability_toggle' i.id %}" hx-trigger="change" hx-target="#item-{{ i.id }}" hx-swap="outerHTML" class="form-check form-switch m-0 p-0 d-flex flex-column align-items-center gap-1">
+      {% csrf_token %}
+      <input class="form-check-input m-0" type="checkbox" role="switch" name="available" id="sw{{ i.id }}" style="width:3.5rem;height:1.9rem" {% if i.is_available %}checked{% endif %}>
+      <label class="form-check-label small text-body-secondary" for="sw{{ i.id }}"><span class="visually-hidden">{{ i.name }}: </span>{% if i.is_available %}Available{% else %}Sold Out{% endif %}</label>
+    </form>
+  </div>
+</div>

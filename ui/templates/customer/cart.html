@@ -1,0 +1,17 @@
+{% extends "customer/base_customer.html" %}
+{% load cafe %}
+{% comment %} Boundary: V_CartPage (UC03 Manage Cart, UC04 Submit Order)
+  States: ?demo=empty shows the empty cart. {% endcomment %}
+{% block title %}Cart{% endblock %}
+{% block topbar %}
+<header class="customer-topbar px-2 pb-2 d-flex align-items-center gap-2">
+  {% url 'ordering:menu' as menu_url %}
+  {% include "customer/partials/_back_topbar.html" with back_url=menu_url back_label="Back to Menu" title="Your Cart" subtitle="Table "|add:table.number %}
+</header>
+{% endblock %}
+{% block content %}
+<div class="p-3 has-bottom-bar bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))" aria-live="polite">
+  {% include "customer/partials/cart_body.html" %}
+</div>
+{% endblock %}
+{% block bottom_bar %}{% include "customer/partials/submit_bar.html" %}{% endblock %}

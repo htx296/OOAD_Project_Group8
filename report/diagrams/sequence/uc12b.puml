@@ -1,0 +1,44 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC12 Monitor Orders and Transactions (2/2) - search and details
+actor ":Cashier" as U
+boundary ":HistoryPage" as V
+boundary ":HistoryDetailView" as HD
+control ":HistoryController" as C
+entity ":Order" as O
+entity ":Payment" as P
+U -> V ++ : enterFilters(dateRange, orderId, table, status, method)
+V -> C ++ : searchHistory(filters)
+C -> C : validateFilters()
+alt invalid dates or filters (A2)
+  C --> V : validationError
+  V -> U : requestCorrection()
+else user is not Cashier or Manager (A3)
+  C --> V : accessDenied
+  V -> U : noDisclosure()
+else valid filters, authorised user
+  C -> O ++ : findByFilters(filters)
+  return orders
+  C -> P ++ : findByOrders(orderIds)
+  return payments
+  alt records found
+    C --> V : historyRecords
+    V -> U : displayHistoryRecords(records)
+    U -> V : selectRecord(orderId)
+    V -> HD ++ : openDetail(orderId)
+    HD -> C ++ : getRecordDetails(orderId)
+    C -> O ++ : getItems(orderId)
+    return orderItems
+    C -> P ++ : getPayment(orderId)
+    return paymentDetails
+    return details
+    HD -> U : displayItemAndPaymentDetails()
+    deactivate HD
+  else no matching records (A1)
+    C --> V : emptyResult
+    V -> U : showEmptyResult()
+  end
+end
+deactivate C
+deactivate V
+@enduml

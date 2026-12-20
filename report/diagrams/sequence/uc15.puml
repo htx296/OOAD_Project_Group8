@@ -1,0 +1,39 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC15 Generate Sales Report
+actor ":Manager" as M
+boundary ":SalesReportPage" as P
+control ":ReportController" as C
+entity ":Order" as O
+entity ":Payment" as Y
+participant ":SalesReport" as R
+group loop(1,*) [another period requested]
+  M -> P ++ : selectDateRange(start, end)
+  P -> C ++ : generateReport(start, end)
+  C -> C : validateDateRange()
+  alt valid date range
+    C -> O ++ : findByPeriod(start, end) by created_at
+    return orders, items
+    C -> Y ++ : findSuccessfulByPeriod(start, end)
+    return payments
+    C -> C : computeRevenue(payments)
+    note right of C : revenue = 0 when there are no Success payments
+    C -> C : countOrdersByStatus(orders)
+    C -> C : sumItemQuantities(orders)
+    alt records exist
+      create R
+      C -> R : <<create>>(revenue, orders, topItems, daily_revenue)
+      C --> P : salesReport
+      P -> M : displayTablesAndCharts()
+    else else (no records, A2)
+      C --> P : zeroTotals
+      P -> M : showNoDataMessage()
+    end
+  else else (invalid or reversed range, A1)
+    C --> P : validationError
+    P -> M : requestValidPeriod()
+  end
+  deactivate C
+  deactivate P
+end
+@enduml

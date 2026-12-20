@@ -1,0 +1,63 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#7a4b2a">
+  <meta name="color-scheme" content="light">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  <title>{% block title %}QR Cafe{% endblock %} · QR Cafe</title>
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <a class="skip-link" href="#main">Skip to Main Content</a>
+  {% block body %}{% endblock %}
+  {# Global live region: toasts (added to, removed automatically) — aria-live so screen readers announce them #}
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+  <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
+  <script src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script>
+  (function () {
+    // Skip-link target: screens only declare <main>; the shell guarantees the id.
+    var m = document.querySelector('main'); if (m && !m.id) m.id = 'main'; if (m) m.setAttribute('tabindex', '-1');
+
+    // Toasts: auto-dismiss (undo toasts stay longer).
+    var region = document.getElementById('toast-region');
+    new MutationObserver(function (list) {
+      list.forEach(function (r) { r.addedNodes.forEach(function (n) {
+        if (n.nodeType === 1 && n.classList.contains('app-toast'))
+          setTimeout(function () { n.remove(); }, +(n.dataset.ttl || 3200));
+      }); });
+    }).observe(region, { childList: true });
+    window.showToast = function (msg, kind) {
+      var t = document.createElement('div'); t.className = 'app-toast' + (kind === 'error' ? ' error' : '');
+      t.dataset.ttl = kind === 'error' ? 6000 : 3200;
+      t.innerHTML = '<i class="bi ' + (kind === 'error' ? 'bi-wifi-off' : 'bi-check-circle-fill') + '" aria-hidden="true"></i><span class="flex-grow-1 min-w-0"></span>';
+      t.querySelector('span').textContent = msg; region.appendChild(t);
+    };
+    // Error state for every HTMX request.
+    document.body.addEventListener('htmx:responseError', function () { showToast('Something went wrong. Please try again.', 'error'); });
+    document.body.addEventListener('htmx:sendError', function () { showToast('You are offline. Check your connection and try again.', 'error'); });
+
+    // Submit buttons with data-loading-text show a spinner once the request starts.
+    document.addEventListener('submit', function (e) {
+      var b = e.target.querySelector && e.target.querySelector('[type=submit][data-loading-text]');
+      if (!b || e.defaultPrevented) return;
+      b.dataset.html = b.innerHTML;
+      setTimeout(function () {
+        b.disabled = true;
+        b.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' + b.dataset.loadingText;
+      }, 0);
+    });
+    window.addEventListener('pageshow', function (e) {
+      if (!e.persisted) return;
+      document.querySelectorAll('[type=submit][data-html]').forEach(function (b) { b.disabled = false; b.innerHTML = b.dataset.html; });
+    });
+  })();
+  </script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

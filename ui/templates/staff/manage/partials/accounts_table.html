@@ -1,0 +1,27 @@
+<div class="table-responsive">
+<table class="table table-manage table-stack table-hover align-middle mb-0">
+  <caption class="visually-hidden">Staff accounts</caption>
+  <thead><tr><th scope="col">Staff Member</th><th scope="col">Username</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col" class="text-end">Actions</th></tr></thead>
+  <tbody>
+  {% for s in staff %}
+  <tr class="{% if not s.is_active %}row-inactive{% endif %}{% if s.flash %} row-flash{% endif %}">
+    <td class="cell-main"><div class="d-flex align-items-center gap-2"><span class="avatar {{ s.role_class }}" aria-hidden="true">{{ s.initials }}</span><span class="fw-semibold text-truncate">{{ s.name }}</span></div></td>
+    <td data-label="Username"><code class="text-body-secondary" translate="no">{{ s.username }}</code></td>
+    <td data-label="Role"><span class="badge role {{ s.role_class }}">{{ s.role }}</span></td>
+    <td data-label="Status">{% if s.is_active %}<span class="badge text-bg-light border text-success"><i class="bi bi-circle-fill me-1" style="font-size:.5rem" aria-hidden="true"></i>Active</span>{% else %}<span class="badge text-bg-secondary">Deactivated</span>{% endif %}</td>
+    <td class="text-end text-nowrap cell-actions">
+      <button class="btn btn-sm btn-outline-secondary" type="button" hx-get="{% url 'management:account_role' s.id %}" hx-target="#accAction-body" hx-swap="innerHTML" hx-on::after-request="bootstrap.Modal.getOrCreateInstance('#accActionModal').show()" aria-label="Edit role of {{ s.name }}"><i class="bi bi-pencil" aria-hidden="true"></i> Edit Role</button>
+      {% if s.is_active %}
+      <button class="btn btn-sm btn-outline-warning" type="button" hx-post="{% url 'management:account_toggle' s.id %}" hx-target="#acc-table" hx-include="#acc-filters" hx-disabled-elt="this"
+        data-confirm="{{ s.name }} will no longer be able to log in. Their order history stays intact, and you can activate the account again later." data-confirm-title="Deactivate Account?" data-confirm-label="Deactivate Account" aria-label="Deactivate {{ s.name }}"><i class="bi bi-person-dash" aria-hidden="true"></i> Deactivate</button>
+      {% else %}
+      <button class="btn btn-sm btn-outline-success" type="button" hx-post="{% url 'management:account_toggle' s.id %}" hx-target="#acc-table" hx-include="#acc-filters" hx-disabled-elt="this" aria-label="Activate {{ s.name }}"><i class="bi bi-person-check" aria-hidden="true"></i> Activate</button>
+      {% endif %}
+    </td>
+  </tr>
+  {% empty %}<tr><td colspan="5" class="cell-empty"><div class="empty-state" role="status"><i class="bi bi-people" aria-hidden="true"></i><div class="title">{% if filtered %}No Accounts Match{% else %}No Staff Accounts{% endif %}</div><p class="mb-0">{% if filtered %}Clear the search or role filter to see everyone.{% else %}Create the first account with New Account.{% endif %}</p></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if toast_msg %}{% include "customer/partials/toast.html" %}{% endif %}

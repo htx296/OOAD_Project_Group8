@@ -1,0 +1,41 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC02 Browse Menu
+actor ":Customer" as C
+boundary ":MenuPage" as MP
+boundary ":ItemDetailView" as ID
+control ":MenuController" as MC
+entity ":MenuItem" as MI
+
+C -> MP ++ : openMenu()
+MP -> MC ++ : getMenuItems()
+MC -> MI ++ : findAllActive()
+return items grouped by category, availability
+return items by category
+opt customer chooses a category
+  C -> MP : chooseCategory(categoryId)
+  MP -> MC ++ : getMenuItems(categoryId)
+  MC -> MI ++ : findByCategory(categoryId)
+  return items, availability
+  return items
+end
+alt items exist
+  MP -> C : displayItems()\n(description, price, availability)
+  opt customer selects an item
+    C -> MP : selectItem(itemId)
+    MP -> MC ++ : getItemDetails(itemId)
+    MC -> MI ++ : findById(itemId)
+    return item
+    return item
+    MP -> ID : displayItemDetails(item)
+    alt item available
+      ID -> C : allowSelection()
+    else item sold out (A2)
+      ID -> C : showSoldOut()
+      ID -> C : disableAddToCart()
+    end
+  end
+else no items (A1)
+  MP -> C : showEmptyState()
+end
+@enduml

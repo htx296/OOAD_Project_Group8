@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% comment %}
+  Customer shell — mobile first (max-width 480px, centred on larger screens).
+  Built ONCE here: top bar (safe-area aware), <main id="main">, sticky bottom bar slot, toast region (base.html).
+  Context: table (dict with .number), cart_count, cart_total.
+  Blocks: topbar (override for pages with a back button), content, bottom_bar.
+  Every page renders exactly one <h1> (the page title in its topbar, or its own heading).
+{% endcomment %}
+{% block body_class %}bg-body-tertiary{% endblock %}
+{% block body %}
+<div class="customer-shell {% block shell_class %}{% endblock %}">
+  {% block topbar %}
+  <header class="customer-topbar px-3 pb-2 d-flex align-items-center gap-2">
+    <span class="d-inline-grid rounded-3 bg-primary text-white flex-shrink-0" style="width:36px;height:36px;place-items:center"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i></span>
+    <div class="lh-sm min-w-0">
+      <div class="fw-bold" translate="no">QR Cafe</div>
+      <small class="text-body-secondary">Table&nbsp;{{ table.number }}</small>
+    </div>
+    {% block topbar_right %}
+    <a href="{% url 'ordering:status' %}" class="btn btn-outline-secondary ms-auto rounded-pill d-inline-flex align-items-center gap-1 px-3" style="min-height:44px"><i class="bi bi-receipt" aria-hidden="true"></i> My Orders</a>
+    {% endblock %}
+  </header>
+  {% endblock %}
+
+  <main>{% block content %}{% endblock %}</main>
+
+  {% block bottom_bar %}{% endblock %}
+</div>
+{% endblock %}

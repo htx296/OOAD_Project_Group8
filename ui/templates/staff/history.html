@@ -1,0 +1,46 @@
+{% extends "staff/base_staff.html" %}
+{% comment %} Boundary: V_HistoryPage (UC12 View Order & Transaction History) — Cashier / Manager. Filters live in the query string. {% endcomment %}
+{% load cafe %}
+{% block title %}Orders &amp; Transactions{% endblock %}
+{% block page_title %}Orders &amp; Transactions{% endblock %}
+{% block page_subtitle %}Search past orders and payments{% endblock %}
+{% block content %}
+<form method="get" class="card border-0 shadow-sm mb-3" role="search" aria-label="Filter orders">
+  {% if demo_empty %}<input type="hidden" name="demo" value="empty">{% endif %}
+  <div class="card-body row g-2 g-md-3 align-items-end">
+    <div class="col-6 col-md-3 col-xl"><label for="h-from" class="form-label small fw-semibold">From</label><input type="date" id="h-from" class="form-control" name="date_from" autocomplete="off" value="{{ f.date_from|default:'2026-12-19' }}"></div>
+    <div class="col-6 col-md-3 col-xl"><label for="h-to" class="form-label small fw-semibold">To</label><input type="date" id="h-to" class="form-control" name="date_to" autocomplete="off" value="{{ f.date_to|default:'2026-12-19' }}"></div>
+    <div class="col-12 col-md-3 col-xl"><label for="h-q" class="form-label small fw-semibold">Order ID</label><input type="search" inputmode="numeric" id="h-q" class="form-control" name="q" autocomplete="off" spellcheck="false" placeholder="e.g. 1052…" value="{{ f.q }}"></div>
+    <div class="col-6 col-md-3 col-xl-auto"><label for="h-status" class="form-label small fw-semibold">Status</label>
+      <select class="form-select" style="min-width:11rem" id="h-status" name="status"><option value="">All Statuses</option>{% for s in statuses %}<option {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-3 col-xl-auto"><label for="h-method" class="form-label small fw-semibold">Payment Method</label>
+      <select class="form-select" style="min-width:11.5rem" id="h-method" name="method"><option value="">All Methods</option>{% for m in methods %}<option {% if f.method == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-auto d-flex gap-2"><button type="submit" class="btn btn-primary btn-touch text-nowrap flex-grow-1"><i class="bi bi-search" aria-hidden="true"></i> Search Orders</button><a href="{% url 'staff:history' %}" class="btn btn-outline-secondary btn-touch d-inline-flex align-items-center">Reset</a></div>
+  </div>
+</form>
+
+<section class="card border-0 shadow-sm" aria-labelledby="h-results">
+  <h2 class="visually-hidden" id="h-results">Results</h2>
+  <div class="table-responsive">
+    <table class="table table-hover table-stack table-history align-middle mb-0">
+      <thead class="table-light"><tr><th scope="col">Order</th><th scope="col">Table</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col" class="text-end">Total</th><th scope="col">Time</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+      <tbody>
+        {% for o in orders %}
+        <tr class="hist-row">
+          <td class="fw-semibold cell-main tnum c-id">#{{ o.id }}</td><td data-label="Table" class="tnum c-table">{{ o.table }}</td>
+          <td data-label="Status" class="c-status"><span class="badge status {{ o.status|status_class }}">{{ o.status }}</span></td>
+          <td data-label="Payment" class="c-pay">{{ o.payment_method|default:"—" }}</td>
+          <td class="text-end price c-total" data-label="Total">{{ o.total|vnd }}</td>
+          <td class="text-body-secondary tnum c-time" data-label="Time">{{ o.when }}</td>
+          <td class="text-end cell-actions c-go"><a class="btn btn-sm btn-outline-primary stretched-link" href="{% url 'staff:history_detail' o.id %}" aria-label="View details of order {{ o.id }}"><span class="go-label">View Details</span><i class="bi bi-chevron-right go-chevron" aria-hidden="true"></i></a></td>
+        </tr>
+        {% empty %}<tr><td colspan="7" class="cell-empty"><div class="empty-state" role="status"><i class="bi bi-receipt" aria-hidden="true"></i><div class="title">No Orders Found</div>
+          <p class="mb-3">{% if filtered %}No orders match these filters. Widen the date range or reset the filters.{% else %}No orders have been placed yet.{% endif %}</p>{% if filtered %}<a href="{% url 'staff:history' %}" class="btn btn-outline-primary btn-touch">Reset Filters</a>{% endif %}</div></td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <small class="text-body-secondary tnum" aria-live="polite">{% if total_rows %}Showing 1–{{ total_rows }} of {{ total_rows }}&nbsp;orders{% else %}0&nbsp;orders{% endif %}</small>
+  </div>
+</section>
+{% endblock %}

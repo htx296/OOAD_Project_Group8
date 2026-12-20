@@ -1,0 +1,45 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC13 Manage Menu and Categories (2/2) - delete, toggle category, cancel
+actor ":Manager" as M
+boundary ":MenuManagementPage" as P
+control ":MenuController" as C
+entity ":MenuItem" as I
+entity ":Category" as G
+note over P : Records are already displayed (Fig 3.20a)
+M -> P ++ : selectAction(Delete / Toggle category / Cancel)
+alt Delete
+  M -> P : confirmDelete(itemId)
+  P -> C ++ : saveChange(deleteRequest)
+  C -> I ++ : isReferenced(itemId)
+  note right of I : checks order_items and cart_items
+  return referenced
+  alt referenced (A2)
+    C -> I ++ : deactivate()
+    return done
+    C -> C : invalidateMenuCache()
+    C --> P : itemDeactivated
+    P -> M : showDeactivated()
+  else else (not referenced)
+    C -> I ++ : delete()
+    return deleted
+    C -> C : invalidateMenuCache()
+    C --> P : refreshedMenu
+    P -> M : showUpdatedMenu()
+  end
+  deactivate C
+else Deactivate or activate category
+  M -> P : requestCategoryToggle(categoryId)
+  P -> C ++ : toggleCategory(categoryId, flag)
+  C -> G ++ : setActive(categoryId, flag)
+  return done
+  C -> C : invalidateMenuCache()
+  C --> P : refreshedMenu
+  deactivate C
+  P -> M : showUpdatedMenu()
+else Cancel (A4)
+  M -> P : cancel()
+  P -> M : keepExistingData()
+end
+deactivate P
+@enduml

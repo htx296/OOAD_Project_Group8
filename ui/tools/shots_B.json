@@ -1,0 +1,94 @@
+[
+ {
+  "url": "/staff/kitchen/queue/",
+  "out": "screenshots/k1_queue.png",
+  "device": "tablet"
+ },
+ {
+  "url": "/staff/kitchen/queue/",
+  "out": "screenshots/k1b_queue_reject_modal.png",
+  "device": "tablet",
+  "click": ".btn-reject",
+  "wait": 700
+ },
+ {
+  "url": "/staff/kitchen/prep/",
+  "out": "screenshots/k2_prep.png",
+  "device": "tablet"
+ },
+ {
+  "url": "/staff/kitchen/availability/",
+  "out": "screenshots/k3_availability.png",
+  "device": "tablet"
+ },
+ {
+  "url": "/staff/cashier/",
+  "out": "screenshots/ca1_cashier.png",
+  "device": "tablet"
+ },
+ {
+  "url": "/staff/history/",
+  "out": "screenshots/ca2_history.png",
+  "device": "desktop"
+ },
+ {
+  "url": "/staff/history/1038/",
+  "out": "screenshots/ca3_history_detail.png",
+  "device": "desktop"
+ },
+ {
+  "url": "/staff/manage/menu/",
+  "out": "screenshots/m1_menu.png",
+  "device": "desktop"
+ },
+ {
+  "url": "/staff/manage/menu/",
+  "out": "screenshots/m1b_menu_add_modal.png",
+  "device": "desktop",
+  "click": "#btnAddItem",
+  "wait": 700
+ },
+ {
+  "url": "/staff/manage/menu/?tab=categories",
+  "out": "screenshots/m1c_categories.png",
+  "device": "desktop"
+ },
+ {
+  "url": "/staff/manage/accounts/",
+  "out": "screenshots/m2_accounts.png",
+  "device": "desktop"
+ },
+ {
+  "url": "/staff/manage/accounts/",
+  "out": "screenshots/m2b_accounts_create_modal.png",
+  "device": "desktop",
+  "click": "#btnNewAccount",
+  "wait": 700
+ },
+ {
+  "url": "/staff/manage/reports/",
+  "out": "screenshots/m3_reports.png",
+  "device": "desktop",
+  "fullPage": true
+ },
+ {
+  "url": "/staff/kitchen/queue/",
+  "out": "screenshots/k1p_queue_phone.png",
+  "device": "phone"
+ },
+ {
+  "url": "/staff/cashier/",
+  "out": "screenshots/ca1p_cashier_phone.png",
+  "device": "phone"
+ },
+ {
+  "url": "/staff/manage/menu/",
+  "out": "screenshots/m1p_menu_phone.png",
+  "device": "phone"
+ },
+ {
+  "url": "/staff/kitchen/queue/?demo=empty",
+  "out": "screenshots/k1c_queue_empty.png",
+  "device": "tablet"
+ }
+]

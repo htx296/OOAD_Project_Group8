@@ -1,0 +1,46 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC06 Track Order Status
+actor ":Customer" as U
+boundary ":OrderStatusPage" as V
+control ":TrackingController" as C
+entity ":Order" as O
+entity ":Payment" as P
+
+U -> V ++ : openOrderStatus()
+V -> C ++ : getOrderStatus(orderId, accessScope)
+C -> C : verifyAccessScope()
+alt order belongs to the customer's table session
+  C -> O ++ : findById(orderId)
+  return status, rejectReason
+  C -> P ++ : getPaymentState(orderId)
+  return paymentState
+  C --> V : orderStatus
+  alt order rejected (A1)
+    V -> U : showRejectionReason()
+  else order cancelled (A2)
+    V -> U : showCancelledStatus()
+  else otherwise
+    V -> U : displayOrderStatus()
+  end
+  loop while status not Served, Rejected or Cancelled
+    V -> C : getOrderStatus(orderId, accessScope)
+    C -> O ++ : findById(orderId)
+    return latest status, rejectReason
+    C -> P ++ : getPaymentState(orderId)
+    return paymentState
+    alt refresh succeeds
+      C --> V : orderStatus
+      V -> U : updateStatusDisplay()
+      opt latest status is Rejected
+        V -> U : showRejectionReason()
+      end
+    else refresh fails (A4)
+      V -> U : keepLastKnownState()\nallowRetry()
+    end
+  end
+else not the customer's table session (A3)
+  C --> V : accessDenied
+  V -> U : denyDisclosure()
+end
+@enduml

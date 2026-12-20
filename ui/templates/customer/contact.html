@@ -1,0 +1,28 @@
+{% extends "customer/base_customer.html" %}
+{% comment %} Boundary: V_ContactInfoView (UC01 Scan QR & Start Table Session — optional contact step)
+  Name and phone are both optional; visible to the Manager only; anonymised automatically after {{ retention_days }} days. {% endcomment %}
+{% block title %}Your Contact Info{% endblock %}
+{% block topbar_right %}{% endblock %}
+{% block content %}
+<form method="post" action="{% url 'ordering:contact' %}" class="p-3 has-bottom-bar bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))">
+  {% csrf_token %}
+  <div class="card border-0 shadow-sm mb-3"><div class="card-body py-4">
+    <div class="app-empty-icon mx-auto mb-3 rounded-circle d-grid fs-2" style="width:72px;height:72px;place-items:center;background:var(--cafe-primary-subtle);color:var(--cafe-primary)"><i class="bi bi-person-lines-fill" aria-hidden="true"></i></div>
+    <h2 class="h5 fw-bold text-center">Leave Your Contact (Optional)</h2>
+    <p class="text-body-secondary text-center small mb-4">So we can reach you if there is a problem with your order at Table&nbsp;{{ table.number }}.</p>
+    <div class="mb-3">
+      <label for="c-name" class="form-label fw-semibold">Name <span class="text-body-secondary fw-normal">(optional)</span></label>
+      <input id="c-name" name="name" type="text" class="form-control form-control-lg" autocomplete="name" placeholder="e.g. Minh…" maxlength="60">
+    </div>
+    <div class="mb-3">
+      <label for="c-phone" class="form-label fw-semibold">Phone Number <span class="text-body-secondary fw-normal">(optional)</span></label>
+      <input id="c-phone" name="phone" type="tel" inputmode="tel" class="form-control form-control-lg" autocomplete="tel" placeholder="e.g. 0901 234 567…" maxlength="20" spellcheck="false">
+    </div>
+    <p class="small text-body-secondary mb-0 d-flex gap-2"><i class="bi bi-shield-lock flex-shrink-0 mt-1" aria-hidden="true"></i><span>Kept {{ retention_days }}&nbsp;days only to contact you about this order.</span></p>
+  </div></div>
+  <div class="bottom-bar d-flex gap-2">
+    <a href="{% url 'ordering:menu' %}" class="btn btn-light btn-touch rounded-pill fw-semibold flex-fill d-flex align-items-center justify-content-center">Skip</a>
+    <button type="submit" class="btn btn-primary btn-touch rounded-pill fw-semibold flex-fill">Continue</button>
+  </div>
+</form>
+{% endblock %}

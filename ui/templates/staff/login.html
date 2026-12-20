@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% comment %} Boundary: V_LoginPage (precondition for all staff use cases)
+  Phone: brand header + bottom-sheet form filling the screen. ≥576px: centred card. {% endcomment %}
+{% block title %}Staff Login{% endblock %}
+{% block body_class %}staff-login-bg{% endblock %}
+{% block body %}
+<main class="login-page">
+  <div class="login-wrap">
+    <div class="login-hero">
+      <span class="login-logo mb-3"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i></span>
+      <h1 class="h3 fw-bold mb-1"><span translate="no">QR Cafe</span> Staff Portal</h1>
+      <p class="mb-0 opacity-75">Kitchen · Cashier · Waiter · Manager</p>
+    </div>
+    <div class="login-sheet">
+      {% if error %}
+      <div id="login-error" class="alert alert-danger d-flex align-items-start gap-2 py-2" role="alert">
+        <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+        <div>Username or password is incorrect. Check both fields and try again. If the problem continues, ask the Manager.</div>
+      </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'staff:login' %}" novalidate>
+        {% csrf_token %}
+        <div class="mb-3">
+          <label for="username" class="form-label fw-semibold">Username</label>
+          <div class="input-group input-group-lg">
+            <span class="input-group-text bg-white" aria-hidden="true"><i class="bi bi-person"></i></span>
+            <input type="text" class="form-control {% if error %}is-invalid{% endif %}" id="username" name="username" placeholder="e.g. kitchen.tuan…" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required {% if error %}aria-describedby="login-error"{% endif %}>
+          </div>
+        </div>
+        <div class="mb-4">
+          <label for="password" class="form-label fw-semibold">Password</label>
+          <div class="input-group input-group-lg">
+            <span class="input-group-text bg-white" aria-hidden="true"><i class="bi bi-lock"></i></span>
+            <input type="password" class="form-control {% if error %}is-invalid{% endif %}" id="password" name="password" placeholder="Your password…" autocomplete="current-password" enterkeyhint="go" required {% if error %}aria-describedby="login-error"{% endif %}>
+            <button class="btn btn-outline-secondary icon-btn rounded-0 rounded-end" style="width:56px;flex-basis:56px;height:auto" type="button" id="togglePw" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+          </div>
+        </div>
+        <button type="submit" data-loading-text="Signing in…" class="btn btn-primary btn-lg w-100 btn-touch fw-semibold">Sign In</button>
+      </form>
+      <p class="text-center text-body-secondary small mt-4 mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> Authorised staff only. The Manager creates and manages accounts.</p>
+    </div>
+  </div>
+</main>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var btn = document.getElementById('togglePw'), pw = document.getElementById('password');
+    btn.addEventListener('click', function () {
+      var show = pw.type === 'password';
+      pw.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); btn.setAttribute('aria-pressed', show);
+      btn.innerHTML = '<i class="bi bi-eye' + (show ? '-slash' : '') + '" aria-hidden="true"></i>';
+    });
+    {% if error %}document.getElementById('username').focus();{% endif %}   // focus the first field after a failed sign-in
+  })();
+</script>
+{% endblock %}

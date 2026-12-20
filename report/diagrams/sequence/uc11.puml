@@ -1,0 +1,59 @@
+@startuml
+!include common_seq.inc
+mainframe sd UC11 Confirm Cash Payment
+actor ":Cashier" as K
+boundary ":CashierPage" as CP
+control ":PaymentController" as PC
+entity ":Order" as O
+entity ":Payment" as P
+entity ":TableSession" as T
+K -> CP ++ : openPendingCashList()
+CP -> PC ++ : getPendingCashOrders()
+PC -> O ++ : findAwaitingCash()
+return orders
+return orders
+CP -> K : displayPendingCash(orders)
+alt order is in the list
+  K -> CP : selectOrder(orderId)
+else order not in the list (A1)
+  K -> CP : searchByOrderId(orderId)
+  CP -> PC ++ : getPaymentInfo(orderId)
+  PC -> O ++ : findById(orderId)
+  return order
+  PC -> P ++ : getPaymentState(orderId)
+  return paymentState
+  return orderStatus
+end
+alt found and payable
+  K -> CP : confirmCashReceived(orderId)
+  CP -> PC ++ : confirmCashPayment(orderId, staffId)
+  PC -> O ++ : findById(orderId)
+  return order
+  PC -> P ++ : findPendingCash(orderId)
+  return pendingPayment
+  PC -> PC : recheckPayable(order)
+  alt Awaiting Payment and before deadline
+    PC -> P ++ : confirm(staffId)
+    return Success
+    PC -> O ++ : setStatus(Paid)
+    return updated
+    opt order already Served
+      PC -> T ++ : releaseLock()
+      return released
+    end
+    PC --> CP : true (Paid)
+    CP -> K : showPaid()
+  else deadline elapsed or order cancelled (A2)
+    PC --> CP : false (rejected)
+    CP -> K : showCancelled()
+  else else (already Paid, A3)
+    PC --> CP : existing Paid result
+    CP -> K : showPaid() - no duplicate record
+  end
+  deactivate PC
+else else (not found or not payable)
+  CP -> K : showCurrentStatus()
+end
+deactivate CP
+note over K, P : A4: if the Cashier leaves the screen before confirming, the order is unchanged.\nThe customer is notified of the Paid status (UC06).
+@enduml

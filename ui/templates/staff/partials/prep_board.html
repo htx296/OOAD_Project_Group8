@@ -1,0 +1,49 @@
+{% load cafe %}
+{% include "staff/partials/flash.html" %}
+{% if not paid and not preparing and not ready %}
+<div class="empty-state" role="status"><i class="bi bi-fire" aria-hidden="true"></i><div class="title">Kitchen Is Clear</div><p class="mb-0">No paid orders to prepare right now. New paid orders appear here automatically.</p></div>
+{% else %}
+<div class="row g-3">
+  <section class="col-md-6 col-xl-4" aria-labelledby="col-paid">
+    <h2 class="h6 d-flex align-items-center gap-2 mb-2" id="col-paid"><span class="badge status status-paid fs-6">Paid – To Prepare</span><span class="text-body-secondary fw-semibold tnum">{{ paid|length }}</span></h2>
+    <div class="d-grid gap-3">
+      {% for o in paid %}
+      <div class="card border-0 shadow-sm order-ticket" style="border-left-color:#0a4a8a">
+        <div class="card-body">
+          {% include "staff/partials/prep_card_head.html" %}
+          <button class="btn btn-primary btn-lg btn-touch w-100" type="button" hx-post="{% url 'staff:kitchen_prep_advance' o.id %}" hx-target="#prep-board" hx-swap="innerHTML" hx-disabled-elt="this"><i class="bi bi-fire lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Start Preparing</button>
+        </div>
+      </div>
+      {% empty %}<div class="text-body-secondary text-center py-4 border rounded-3">Nothing waiting.</div>{% endfor %}
+    </div>
+  </section>
+  <section class="col-md-6 col-xl-4" aria-labelledby="col-prep">
+    <h2 class="h6 d-flex align-items-center gap-2 mb-2" id="col-prep"><span class="badge status status-preparing fs-6">Preparing</span><span class="text-body-secondary fw-semibold tnum">{{ preparing|length }}</span></h2>
+    <div class="d-grid gap-3">
+      {% for o in preparing %}
+      <div class="card border-0 shadow-sm order-ticket" style="border-left-color:#432874">
+        <div class="card-body">
+          {% include "staff/partials/prep_card_head.html" %}
+          <button class="btn btn-success btn-lg btn-touch w-100" type="button" hx-post="{% url 'staff:kitchen_prep_advance' o.id %}" hx-target="#prep-board" hx-swap="innerHTML" hx-disabled-elt="this"><i class="bi bi-check2-all lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Mark Ready</button>
+        </div>
+      </div>
+      {% empty %}<div class="text-body-secondary text-center py-4 border rounded-3">Nothing in progress.</div>{% endfor %}
+      <div class="small text-body-secondary"><i class="bi bi-info-circle" aria-hidden="true"></i> Marking an order ready automatically assigns an available waiter.</div>
+    </div>
+  </section>
+  <section class="col-xl-4" aria-labelledby="col-ready">
+    <h2 class="h6 d-flex align-items-center gap-2 mb-2" id="col-ready"><span class="badge status status-ready fs-6">Ready – Waiting for Waiter</span><span class="text-body-secondary fw-semibold tnum">{{ ready|length }}</span></h2>
+    <div class="d-grid gap-2">
+      {% for o in ready %}
+      <div class="card border-0 shadow-sm bg-white">
+        <div class="card-body py-2 d-flex align-items-center gap-3">
+          <div class="text-center"><div class="small text-body-secondary lh-1">Table</div><div class="fs-3 fw-bold lh-1 tnum">{{ o.table }}</div></div>
+          <div class="flex-grow-1 min-w-0"><div class="fw-semibold">#{{ o.id }}</div><div class="small text-body-secondary">{{ o.item_count }}&nbsp;item{{ o.item_count|pluralize }}</div></div>
+          <span class="badge text-bg-light border"><i class="bi bi-person-check" aria-hidden="true"></i> {{ o.waiter }}</span>
+        </div>
+      </div>
+      {% empty %}<div class="text-body-secondary text-center py-4">No ready orders.</div>{% endfor %}
+    </div>
+  </section>
+</div>
+{% endif %}
