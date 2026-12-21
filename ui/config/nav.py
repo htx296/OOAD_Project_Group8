@@ -22,14 +22,6 @@ _ITEMS = {
 SHORT = {"queue": "Queue", "preparation": "Prep", "availability": "Stock", "cashier": "Cash", "history": "History",
          "tasks": "Tasks", "menu": "Menu", "accounts": "Staff", "reports": "Reports"}  # bottom-bar labels (phones)
 
-DEMO_USERS = {
-    "Kitchen": {"name": "Le Anh Tuan", "role": "Kitchen"},
-    "Cashier": {"name": "Tran Van Minh", "role": "Cashier"},
-    "Waiter": {"name": "Vo Ngoc Lan", "role": "Waiter"},
-    "Manager": {"name": "Nguyen Thi Hoa", "role": "Manager"},
-}
-
-
 def nav_for(role, badges=None):
     badges = badges or {}
     items = []
@@ -44,8 +36,14 @@ def nav_for(role, badges=None):
     return items
 
 
-def staff_context(role, active_nav, **extra):
+def staff_context(request, active_nav, **extra):
     """Common context for every staff page."""
-    ctx = {"user": DEMO_USERS[role], "nav_items": nav_for(role, extra.pop("badges", None)), "active_nav": active_nav}
+    staff = request.staff_user
+    role = staff.role.role_name
+    ctx = {
+        "user": {"name": staff.full_name, "role": role},
+        "nav_items": nav_for(role, extra.pop("badges", None)),
+        "active_nav": active_nav,
+    }
     ctx.update(extra)
     return ctx

@@ -13,14 +13,16 @@ from django.shortcuts import render
 
 from config import mock_data as md
 from config.nav import staff_context
+from staff.auth import staff_required
 
+# TODO Phase 2 (BL-05/BL-06/BL-09): chuyển CRUD menu/accounts/reports sang DB
 ITEMS = copy.deepcopy(md.MENU_ITEMS)
 CATS = copy.deepcopy(md.CATEGORIES)
 STAFF = copy.deepcopy(md.STAFF)
 
 
-def _ctx(key, **extra):
-    return staff_context("Manager", key, **extra)
+def _ctx(request, key, **extra):
+    return staff_context(request, key, **extra)
 
 
 # ---------------------------------------------------------------- UC13 menu
@@ -53,15 +55,18 @@ def _cats_ctx():
     return {"categories": out}
 
 
+@staff_required("Manager")
 def menu(request):
-    ctx = _ctx("menu", categories_all=CATS, tab=request.GET.get("tab", "items"), **_items_ctx(request), **_cats_ctx())
+    ctx = _ctx(request, "menu", categories_all=CATS, tab=request.GET.get("tab", "items"), **_items_ctx(request), **_cats_ctx())
     return render(request, "staff/manage/menu.html", ctx)
 
 
+@staff_required("Manager")
 def items_partial(request):
     return render(request, "staff/manage/partials/items_table.html", _items_ctx(request))
 
 
+@staff_required("Manager")
 def item_action(request, pk, action):
     for it in ITEMS:
         if it["id"] == pk and request.method == "POST":
@@ -75,6 +80,7 @@ def item_action(request, pk, action):
     return render(request, "staff/manage/partials/items_table.html", _items_ctx(request))
 
 
+@staff_required("Manager")
 def item_save(request):
     if request.method == "POST":
         pk = request.POST.get("id")
@@ -90,10 +96,12 @@ def item_save(request):
     return render(request, "staff/manage/partials/items_table.html", _items_ctx(request))
 
 
+@staff_required("Manager")
 def categories_partial(request):
     return render(request, "staff/manage/partials/categories_table.html", _cats_ctx())
 
 
+@staff_required("Manager")
 def category_save(request):
     if request.method == "POST":
         name, pk = request.POST.get("name", "").strip(), request.POST.get("id")
@@ -106,6 +114,7 @@ def category_save(request):
     return render(request, "staff/manage/partials/categories_table.html", _cats_ctx())
 
 
+@staff_required("Manager")
 def category_toggle(request, pk):
     if request.method == "POST":
         for c in CATS:
@@ -134,15 +143,18 @@ def _accounts_ctx(request):
     return {"staff": rows, "f": p, "demo_empty": p.get("demo") == "empty", "filtered": bool(q or role)}
 
 
+@staff_required("Manager")
 def accounts(request):
     return render(request, "staff/manage/accounts.html",
-                  _ctx("accounts", roles=list(ROLE_CLASS), **_accounts_ctx(request)))
+                  _ctx(request, "accounts", roles=list(ROLE_CLASS), **_accounts_ctx(request)))
 
 
+@staff_required("Manager")
 def accounts_partial(request):
     return render(request, "staff/manage/partials/accounts_table.html", _accounts_ctx(request))
 
 
+@staff_required("Manager")
 def account_toggle(request, pk):
     if request.method == "POST":
         for s in STAFF:
@@ -174,6 +186,7 @@ def _retarget(resp):
     return resp
 
 
+@staff_required("Manager")
 def account_role(request, pk):
     s = _staff_or_404(pk)
     if request.method == "POST":
@@ -186,6 +199,7 @@ def account_role(request, pk):
     return render(request, "staff/manage/partials/account_role_form.html", {"s": s, "roles": list(ROLE_CLASS)})
 
 
+@staff_required("Manager")
 def account_password(request, pk):
     s = _staff_or_404(pk)
     if request.method == "POST":
@@ -236,15 +250,18 @@ def _report_ctx(request):
     }
 
 
+@staff_required("Manager")
 def reports(request):
     return render(request, "staff/manage/reports.html", _ctx(
-        "reports", presets=[("today", "Today"), ("7", "7 days"), ("30", "30 days"), ("custom", "Custom")], **_report_ctx(request)))
+        request, "reports", presets=[("today", "Today"), ("7", "7 days"), ("30", "30 days"), ("custom", "Custom")], **_report_ctx(request)))
 
 
+@staff_required("Manager")
 def reports_partial(request):
     return render(request, "staff/manage/partials/report_body.html", _report_ctx(request))
 
 
+@staff_required("Manager")
 def reports_export(request):
     c = _report_ctx(request)
     resp = HttpResponse(content_type="text/csv")

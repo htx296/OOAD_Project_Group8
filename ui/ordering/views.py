@@ -1,206 +1,419 @@
-"""Customer views (prototype): read mock data, keep the cart in process memory.
-In the real system these use the table session + Model package."""
-import copy
+"""Customer views backed by database via ordering.services."""
+import uuid
 
-from django.http import HttpResponse
-from django.shortcuts import redirect, render
+from django.conf import settings
+from django.core.exceptions import ObjectDoesNotExist
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from config import mock_data as md
+from ordering import services as svc
+from ordering.models import Order, OrderStatus, PaymentMethod, PaymentStatus, Table
 
-_CART = copy.deepcopy(md.CART)
-_LAST_REMOVED = {}          # last removed cart line + position, for the Undo toast
-PAYMENT_SECONDS_LEFT = 581  # demo value: time left of the 10-minute payment window
-ORDER_ID = 1052
-STEPS = [("Pending", "bi-hourglass-split", "10:42", "Waiting for the kitchen to confirm"),
-         ("Awaiting Payment", "bi-wallet2", "10:43", f"Confirmed by kitchen — pay within {md.PAYMENT_WINDOW_MINUTES} minutes"),
-         ("Paid", "bi-cash-coin", "10:46", "Payment received"),
-         ("Preparing", "bi-fire", "10:47", "The barista is making your drinks"),
-         ("Ready", "bi-bell", "", "A waiter will bring it to your table"),
-         ("Served", "bi-check2-circle", "", "Enjoy!")]
+CONTACT_RETENTION_DAYS = 7
 
+TERMINAL_STATUSES = {
+    OrderStatus.SERVED,
+    OrderStatus.REJECTED,
+    OrderStatus.CANCELLED,
+}
+
+STEP_DEFS = [
+    (OrderStatus.PENDING, "bi-hourglass-split", "Waiting for the kitchen to confirm"),
+    (OrderStatus.AWAITING_PAYMENT, "bi-wallet2", "Confirmed by kitchen — pay within {window} minutes"),
+    (OrderStatus.PAID, "bi-cash-coin", "Payment received"),
+    (OrderStatus.PREPARING, "bi-fire", "The barista is making your drinks"),
+    (OrderStatus.READY, "bi-bell", "A waiter will bring it to your table"),
+    (OrderStatus.SERVED, "bi-check2-circle", "Enjoy!"),
+]
 
 METHODS = [("cash", "bi-cash-stack", "Cash", "Pay at the counter — the cashier confirms"),
            ("ewallet", "bi-phone", "E-wallet", "MoMo / ZaloPay (simulated)"),
            ("card", "bi-credit-card-2-front", "Bank card", "Visa / Mastercard / ATM card (simulated)")]
 
 
-def _items():
-    return {i["id"]: i for i in md.MENU_ITEMS}
-
-
-def _cat_active():
-    return {c["id"] for c in md.CATEGORIES if c["is_active"]}
-
-
-def _visible_items():
-    ok = _cat_active()
-    return [i for i in md.MENU_ITEMS if i["is_active"] and i["category_id"] in ok]
-
-
-def _totals():
-    return {"cart_lines": len(_CART), "cart_count": sum(l["quantity"] for l in _CART),
-            "cart_total": sum(l["quantity"] * l["unit_price"] for l in _CART)}
-
-
-def _ctx(**extra):
-    return {"table": md.CURRENT_TABLE, **_totals(), **extra}
+def _session_ctx(session, **extra):
+    summary = svc.get_cart_summary(session)
+    return {
+        "table": svc.serialize_table(session),
+        "cart_lines": summary["cart_lines"],
+        "cart_count": summary["cart_count"],
+        "cart_total": summary["cart_total"],
+        **extra,
+    }
 
 
 def scan(request, table_token):
-    """UC01: QR scan starts the table session, then shows the menu."""
-    if request.GET.get("demo") == "locked":     # another phone already holds the table lock
-        return redirect("ordering:table_in_use")
-    resp = redirect("ordering:contact")
-    resp.set_cookie("table_session", md.CURRENT_TABLE["session_id"])  # real system: TableSession row
+    """UC01: QR scan acquires/resumes the table lock using SELECT ... FOR UPDATE."""
+    device_token = request.COOKIES.get(svc.DEVICE_TOKEN_COOKIE)
+    try:
+        lock_status, table, session, out_token = svc.acquire_table_lock(device_token, table_token)
+    except Table.DoesNotExist:
+        raise Http404("Table not found")
+
+    if lock_status == "LOCKED_BY_OTHER":
+        return redirect(f"{reverse('ordering:table_in_use')}?table={table.table_number}")
+
+    resp = redirect("ordering:menu")  # TODO Phase 2 (BL-07): bật lại redirect ordering:contact
+    resp.set_cookie(
+        svc.TABLE_SESSION_COOKIE,
+        session.table_session_id,
+        httponly=True,
+        samesite="Lax",
+        secure=not settings.DEBUG,
+    )
+    resp.set_cookie(
+        svc.DEVICE_TOKEN_COOKIE,
+        out_token,
+        httponly=True,
+        samesite="Lax",
+        secure=not settings.DEBUG,
+        max_age=svc.DEVICE_TOKEN_MAX_AGE,
+    )
     return resp
 
 
+@svc.require_table_session
 def contact(request):
     """UC01 (optional step): customer may leave name + phone; both optional. Stored 7 days only."""
-    if request.method == "POST":   # prototype: real system stores on the order, anonymised after 7 days
+    if request.method == "POST":   # TODO Phase 2 (BL-07): lưu contact_name/phone/saved_at
         return redirect("ordering:menu")
-    return render(request, "customer/contact.html", {"table": md.CURRENT_TABLE, "retention_days": md.CONTACT_RETENTION_DAYS})
+    return render(
+        request,
+        "customer/contact.html",
+        {"table": svc.serialize_table(request.table_session), "retention_days": CONTACT_RETENTION_DAYS},
+    )
 
 
 def table_in_use(request):
     """UC01 alternative flow: the table lock is held by the first phone (the Cashier releases it after the customer has paid and left; it also expires after 2 hours idle)."""
-    return render(request, "customer/table_in_use.html", {"table": md.CURRENT_TABLE})
+    table_number = request.GET.get("table", "").strip() or "—"
+    return render(request, "customer/table_in_use.html", {"table": {"number": table_number}})
 
 
+def session_expired(request):
+    """UC01: shown when a table session has expired, been released, or failed device validation."""
+    return render(request, "customer/session_expired.html", {"table": {"number": "—"}})
+
+
+@svc.require_table_session
 def menu(request):
     """UC02. Filters live in the query string: ?cat=<category id>&q=<search text>."""
-    cats = [c for c in md.CATEGORIES if c["is_active"]]
+    session = request.table_session
     try:
         cat_id = int(request.GET.get("cat", ""))
     except ValueError:
         cat_id = None
     q = request.GET.get("q", "").strip()
-    items = [i for i in _visible_items() if not q or q.lower() in i["name"].lower()]
-    groups = [{"category": c, "items": [i for i in items if i["category_id"] == c["id"]]}
-              for c in cats if cat_id in (None, c["id"])]
-    return render(request, "customer/menu.html",
-                  _ctx(groups=[g for g in groups if g["items"]], categories=cats, active_cat=cat_id, q=q))
+    cats, groups = svc.get_menu_groups(cat_id, q)
+    return render(
+        request,
+        "customer/menu.html",
+        _session_ctx(session, groups=groups, categories=cats, active_cat=cat_id, q=q),
+    )
 
 
+@svc.require_table_session
 def item_detail(request, item_id):
-    item = _items().get(item_id)
-    if not item or not item["is_active"]:
+    session = request.table_session
+    item, category = svc.get_active_menu_item(item_id)
+    if not item:
         return redirect("ordering:menu")
     try:
-        qty = max(1, int(request.GET.get("qty", 1)))
+        qty = max(1, min(svc.MAX_ITEM_QTY, int(request.GET.get("qty", 1))))
     except ValueError:
         qty = 1
-    return render(request, "customer/item_detail.html",
-                  _ctx(item=item, qty=qty, note=request.GET.get("note", ""),
-                       category=next(c for c in md.CATEGORIES if c["id"] == item["category_id"])))
+    return render(
+        request,
+        "customer/item_detail.html",
+        _session_ctx(session, item=item, qty=qty, note=request.GET.get("note", ""), category=category),
+    )
 
 
-def _cart_fragment(request, **extra):
-    return render(request, "customer/partials/cart_body.html", _ctx(cart=_CART_VIEW(), oob=True, **extra))
+def _cart_fragment(request, session, **extra):
+    summary = svc.get_cart_summary(session)
+    return render(
+        request,
+        "customer/partials/cart_body.html",
+        {
+            "table": svc.serialize_table(session),
+            "cart": summary["cart_items"],
+            "cart_lines": summary["cart_lines"],
+            "cart_count": summary["cart_count"],
+            "cart_total": summary["cart_total"],
+            "request_id": str(uuid.uuid4()),
+            "oob": True,
+            **extra,
+        },
+    )
 
 
-def _CART_VIEW():
-    return [{**l, "line_total": l["quantity"] * l["unit_price"], "icon": _items()[l["item_id"]]["icon"]} for l in _CART]
+def _render_cart(request, session, error_msg=None):
+    summary = svc.get_cart_summary(session)
+    return render(
+        request,
+        "customer/cart.html",
+        {
+            "table": svc.serialize_table(session),
+            "cart": summary["cart_items"],
+            "cart_lines": summary["cart_lines"],
+            "cart_count": summary["cart_count"],
+            "cart_total": summary["cart_total"],
+            "request_id": str(uuid.uuid4()),
+            "error_msg": error_msg,
+        },
+    )
 
 
+@svc.require_table_session
 def cart(request):
-    if request.GET.get("demo") == "empty":      # empty-state preview (nothing is deleted)
-        return render(request, "customer/cart.html",
-                      {"table": md.CURRENT_TABLE, "cart": [], "cart_lines": 0, "cart_count": 0, "cart_total": 0})
-    return render(request, "customer/cart.html", _ctx(cart=_CART_VIEW()))
+    return _render_cart(request, request.table_session)
 
 
 @require_POST
+@svc.require_table_session
 def cart_add(request, item_id):
-    item = _items()[item_id]
-    qty = max(1, int(request.POST.get("quantity", 1)))
-    note = request.POST.get("note", "").strip()
-    if item["is_available"]:
-        for l in _CART:
-            if l["item_id"] == item_id and l["note"] == note:
-                l["quantity"] += qty
-                break
-        else:
-            _CART.append({"item_id": item_id, "name": item["name"], "unit_price": item["price"], "quantity": qty, "note": note})
+    session = request.table_session
+    try:
+        qty = int(request.POST.get("quantity", 1))
+    except (TypeError, ValueError):
+        return HttpResponse("Invalid quantity", status=400)
+    if not (1 <= qty <= svc.MAX_ITEM_QTY):
+        return HttpResponse(f"Quantity must be between 1 and {svc.MAX_ITEM_QTY}", status=400)
+    note = request.POST.get("note", "")
+    _ok, toast_msg = svc.add_to_cart(session, item_id, qty, note)
     if request.headers.get("HX-Request"):
-        return render(request, "customer/partials/cart_bar.html",
-                      _ctx(toast_msg=f"Added {qty} × {item['name']}" if item["is_available"] else f"{item['name']} is sold out"))
+        return render(request, "customer/partials/cart_bar.html", _session_ctx(session, toast_msg=toast_msg))
     return redirect("ordering:menu")
 
 
 @require_POST
-def cart_update(request, item_id):
-    for l in _CART:
-        if l["item_id"] == item_id:
-            if "delta" in request.POST:
-                l["quantity"] = max(1, l["quantity"] + int(request.POST["delta"]))
-            if "note" in request.POST:
-                l["note"] = request.POST["note"].strip()
-    return _cart_fragment(request)
+@svc.require_table_session
+def cart_update(request, cart_item_id):
+    session = request.table_session
+    delta = None
+    if "delta" in request.POST:
+        try:
+            delta = int(request.POST["delta"])
+        except (TypeError, ValueError):
+            return HttpResponse("Invalid delta", status=400)
+    note = request.POST.get("note") if "note" in request.POST else None
+    svc.update_cart_item(session, cart_item_id, delta=delta, note=note)
+    return _cart_fragment(request, session)
 
 
 @require_POST
-def cart_remove(request, item_id):
-    pos = next((n for n, l in enumerate(_CART) if l["item_id"] == item_id), None)
-    if pos is None:
-        return _cart_fragment(request)
-    _LAST_REMOVED.update(line=_CART.pop(pos), pos=pos)
-    return _cart_fragment(request, toast_msg=f"Removed {_LAST_REMOVED['line']['name']}", undo_url=reverse("ordering:cart_restore"))
+@svc.require_table_session
+def cart_remove(request, cart_item_id):
+    session = request.table_session
+    removed_name = svc.remove_cart_item(session, cart_item_id)
+    if not removed_name:
+        return _cart_fragment(request, session)
+    return _cart_fragment(request, session, toast_msg=f"Removed {removed_name}")
 
 
 @require_POST
+@svc.require_table_session
 def cart_restore(request):
-    """Undo for 'remove from cart' (destructive action → undo window)."""
-    if _LAST_REMOVED:
-        _CART.insert(_LAST_REMOVED["pos"], _LAST_REMOVED.pop("line"))
-        _LAST_REMOVED.clear()
-    return _cart_fragment(request, toast_msg="Item restored")
+    """# TODO Phase 3 (BL-12): quyết định giữ/bỏ Undo toast."""
+    return _cart_fragment(request, request.table_session)
 
 
 @require_POST
+@svc.require_table_session
 def cart_submit(request):
-    return redirect("ordering:status_order", order_id=ORDER_ID)
+    session = request.table_session
+    request_id = request.POST.get("request_id", "")
+    order, error_msg = svc.submit_order(session, request_id)
+    if error_msg:
+        return _render_cart(request, session, error_msg=error_msg)
+    return redirect("ordering:status_order", order_id=order.order_id)
 
 
-def _order(order_id):
-    return next((o for o in md.ORDERS if o["id"] == order_id), md.ORDERS[0])
+@svc.require_table_session
+def payment(request, order_id):
+    session = request.table_session
 
-
-def payment(request, order_id=ORDER_ID):
-    order = {**_order(ORDER_ID), "status": "Awaiting Payment"}  # 1052 as confirmed by kitchen
-    lines = [{"name": n, "qty": q, "note": note} for n, q, note in order["items"]]
+    order = get_object_or_404(
+        Order.objects.select_related("table", "payment").prefetch_related("items"),
+        order_id=order_id,
+        table_session=session,
+    )
     if request.method == "POST":
-        return redirect("ordering:status_order", order_id=order_id)
-    expired = request.GET.get("demo") == "expired"   # error state: deadline T passed → Cancelled
-    if expired:
-        order["status"] = "Cancelled"
-    return render(request, "customer/payment.html",
-                  _ctx(order=order, lines=lines, window=md.PAYMENT_WINDOW_MINUTES, methods=METHODS, method=request.GET.get("method", "cash"),
-                       order_label=f"Order #{order['id']} · Table {order['table']}", seconds_left=0 if expired else PAYMENT_SECONDS_LEFT, expired=expired,
-                       item_count=sum(l["qty"] for l in lines), line_count=len(lines)))
+        raw_method = request.POST.get("method", "")
+        try:
+            outcome, order = svc.process_customer_payment(session, order_id, raw_method)
+        except ValueError:
+            return HttpResponse("Invalid payment method", status=400)
+        except Order.DoesNotExist:
+            return HttpResponse("Order not found", status=404)
+        if outcome == "EXPIRED":
+            return redirect("ordering:payment", order_id=order.order_id)
+        if outcome == "FAILED":
+            return HttpResponse("Payment failed", status=502)
+        return redirect("ordering:status_order", order_id=order.order_id)
+
+    expired = svc.lazy_expire_if_needed(order)
+    if order.status not in (OrderStatus.AWAITING_PAYMENT, OrderStatus.CANCELLED):
+        return redirect("ordering:status_order", order_id=order.order_id)
+
+    seconds_left = 0
+    if order.payment_deadline and not expired:
+        seconds_left = max(0, int((order.payment_deadline - timezone.now()).total_seconds()))
+
+    selected_method = request.GET.get("method", "")
+    if selected_method not in svc.PAYMENT_METHOD_MAP:
+        try:
+            selected_method = svc.PAYMENT_METHOD_REVERSE_MAP.get(order.payment.method, "cash")
+        except ObjectDoesNotExist:
+            selected_method = "cash"
+
+    lines = [
+        {"name": li.item_name_snapshot, "qty": li.quantity, "note": li.notes or ""}
+        for li in order.items.all()
+    ]
+    order_ctx = {
+        "id": order.order_id,
+        "table": order.table.table_number,
+        "status": order.status,
+        "total": order.total_amount,
+    }
+    return render(
+        request,
+        "customer/payment.html",
+        _session_ctx(
+            session,
+            order=order_ctx,
+            lines=lines,
+            window=settings.PAYMENT_WINDOW_MINUTES,
+            methods=METHODS,
+            method=selected_method,
+            order_label=f"Order #{order.order_id} · Table {order.table.table_number}",
+            seconds_left=seconds_left,
+            expired=expired,
+            item_count=sum(l["qty"] for l in lines),
+            line_count=len(lines),
+        ),
+    )
 
 
-def _status_ctx(request, order_id):
-    rejected = request.GET.get("demo") == "rejected"
-    order = _order(1038) if rejected else _order(ORDER_ID)
-    current = "Preparing"
-    idx = [s[0] for s in STEPS].index(current)
-    steps = [{"name": n, "icon": ic, "time": t, "hint": h,
-              "state": "done" if i < idx else "current" if i == idx else "todo"} for i, (n, ic, t, h) in enumerate(STEPS)]
-    lines = [{"name": n, "qty": q, "note": note} for n, q, note in order["items"]]
-    return _ctx(order={**order, "status": "Rejected" if rejected else current}, steps=steps, lines=lines,
-                rejected=rejected, payment_method="Cash", reason="Avocado out of stock", order_id=order["id"] if rejected else (order_id or ORDER_ID),
-                table_number=order["table"] if rejected else None,
-                table_label=f"Table {order['table'] if rejected else md.CURRENT_TABLE['number']}")
+def _fmt_hhmm(dt) -> str:
+    return timezone.localtime(dt).strftime("%H:%M") if dt else ""
 
 
+def _status_ctx(session, order):
+    svc.lazy_expire_if_needed(order)
+
+    payment_obj = None
+    try:
+        payment_obj = order.payment
+    except ObjectDoesNotExist:
+        pass
+
+    paid_at = payment_obj.paid_at if payment_obj and payment_obj.status == PaymentStatus.SUCCESS else None
+    payment_method = payment_obj.get_method_display() if payment_obj else None
+    cash_pending = bool(
+        payment_obj
+        and payment_obj.method == PaymentMethod.CASH
+        and payment_obj.status == PaymentStatus.PENDING
+        and order.status == OrderStatus.AWAITING_PAYMENT
+    )
+
+    step_times = {
+        OrderStatus.PENDING: _fmt_hhmm(order.created_at),
+        OrderStatus.AWAITING_PAYMENT: _fmt_hhmm(order.confirmed_at),
+        OrderStatus.PAID: _fmt_hhmm(paid_at),
+        OrderStatus.PREPARING: _fmt_hhmm(order.preparing_at),
+        OrderStatus.READY: _fmt_hhmm(order.ready_at),
+        OrderStatus.SERVED: _fmt_hhmm(order.served_at),
+    }
+
+    rejected = order.status == OrderStatus.REJECTED
+    cancelled = order.status == OrderStatus.CANCELLED
+    is_terminal = order.status in TERMINAL_STATUSES
+    can_pay = order.status == OrderStatus.AWAITING_PAYMENT
+
+    step_order = [s[0] for s in STEP_DEFS]
+    idx = step_order.index(order.status) if order.status in step_order else -1
+    steps = []
+    for i, (name, icon, hint_tpl) in enumerate(STEP_DEFS):
+        if order.status == OrderStatus.SERVED:
+            state = "done"
+        elif i < idx:
+            state = "done"
+        elif i == idx:
+            state = "current"
+        else:
+            state = "todo"
+        steps.append(
+            {
+                "name": name,
+                "icon": icon,
+                "time": step_times.get(name, ""),
+                "hint": hint_tpl.format(window=settings.PAYMENT_WINDOW_MINUTES),
+                "state": state,
+            }
+        )
+
+    lines = [
+        {"name": li.item_name_snapshot, "qty": li.quantity, "note": li.notes or ""}
+        for li in order.items.all()
+    ]
+    order_ctx = {
+        "id": order.order_id,
+        "table": order.table.table_number,
+        "status": order.status,
+        "created": _fmt_hhmm(order.created_at),
+        "total": order.total_amount,
+    }
+    return _session_ctx(
+        session,
+        order=order_ctx,
+        order_id=order.order_id,
+        steps=steps,
+        lines=lines,
+        rejected=rejected,
+        cancelled=cancelled,
+        is_terminal=is_terminal,
+        can_pay=can_pay,
+        cash_pending=cash_pending,
+        payment_method=payment_method,
+        reason=order.rejection_reason or "",
+        table_label=f"Table {order.table.table_number}",
+    )
+
+
+@svc.require_table_session
 def status(request, order_id=None):
-    if request.GET.get("demo") == "empty":      # no order yet in this table session
-        return render(request, "customer/status.html", _ctx(order=None, empty=True, table_label=f"Table {md.CURRENT_TABLE['number']}"))
-    return render(request, "customer/status.html", _status_ctx(request, order_id))
+    session = request.table_session
+
+    qs = Order.objects.select_related("table", "payment").prefetch_related("items")
+    if order_id is not None:
+        order = get_object_or_404(qs, order_id=order_id, table_session=session)
+    else:
+        order = qs.filter(table_session=session).order_by("-created_at", "-order_id").first()
+        if not order:
+            return render(
+                request,
+                "customer/status.html",
+                _session_ctx(
+                    session,
+                    order=None,
+                    empty=True,
+                    table_label=f"Table {session.table.table_number}",
+                ),
+            )
+    return render(request, "customer/status.html", _status_ctx(session, order))
 
 
+@svc.require_table_session
 def status_tracker(request, order_id):
-    return render(request, "customer/partials/tracker.html", _status_ctx(request, order_id))
+    session = request.table_session
+    order = get_object_or_404(
+        Order.objects.select_related("table", "payment").prefetch_related("items"),
+        order_id=order_id,
+        table_session=session,
+    )
+    return render(request, "customer/partials/tracker.html", _status_ctx(session, order))

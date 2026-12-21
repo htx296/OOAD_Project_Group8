@@ -1,5 +1,5 @@
 {% load cafe %}
-{% if flash %}<div class="alert alert-success d-flex gap-2 py-2" role="status"><i class="bi bi-check-circle-fill mt-1" aria-hidden="true"></i><div>{{ flash }}</div></div>{% endif %}
+{% if flash %}<div class="alert alert-{{ flash_type|default:'success' }} d-flex gap-2 py-2" role="status"><i class="bi {% if flash_type == 'danger' %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %} mt-1" aria-hidden="true"></i><div>{{ flash }}</div></div>{% endif %}
 <div class="d-flex align-items-center justify-content-between mb-3">
   <h2 class="h6 text-body-secondary text-uppercase fw-bold mb-0 tnum">Ready to Serve · {{ tasks|length }}</h2>
   <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle"><i class="bi bi-broadcast" aria-hidden="true"></i> Live</span>

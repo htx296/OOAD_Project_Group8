@@ -25,7 +25,7 @@
     <div class="mt-auto border-top border-secondary-subtle pt-3 text-white-50 small">
       <div class="text-white fw-semibold">{{ user.name }}</div>
       <div>{{ user.role }}</div>
-      <a href="{% url 'staff:login' %}" class="btn btn-sm btn-outline-light mt-2 w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log Out</a>
+      <form method="post" action="{% url 'staff:logout' %}" class="mt-2">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-light w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log Out</button></form>
     </div>
   </aside>
 
@@ -68,7 +68,7 @@
     </ul>
     <div class="mt-auto border-top border-secondary-subtle pt-3 small text-white-50">
       <div class="text-white fw-semibold">{{ user.name }}</div><div>{{ user.role }}</div>
-      <a href="{% url 'staff:login' %}" class="btn btn-outline-light btn-touch mt-2 w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log Out</a>
+      <form method="post" action="{% url 'staff:logout' %}" class="mt-2">{% csrf_token %}<button type="submit" class="btn btn-outline-light btn-touch w-100"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Log Out</button></form>
     </div>
   </div>
 </div>

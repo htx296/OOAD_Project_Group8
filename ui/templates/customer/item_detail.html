@@ -35,7 +35,7 @@
     </div>
     <div class="mt-3">
       <label for="note" class="form-label fw-semibold"><i class="bi bi-pencil-square me-1" aria-hidden="true"></i>Special Note <span class="text-body-secondary fw-normal">(optional)</span></label>
-      <textarea id="note" name="note" rows="3" maxlength="200" autocomplete="off" class="form-control" placeholder="e.g. less sugar, less ice…">{{ note }}</textarea>
+      <textarea id="note" name="note" rows="3" maxlength="255" autocomplete="off" class="form-control" placeholder="e.g. less sugar, less ice…">{{ note }}</textarea>
     </div>
     {% else %}
     <div class="alert alert-secondary d-flex gap-2 align-items-center"><i class="bi bi-slash-circle fs-5" aria-hidden="true"></i><div><strong>Sold out right now.</strong><br><span class="small">Pick another item, or check back soon — the kitchen marks it available again when it is restocked.</span></div></div>

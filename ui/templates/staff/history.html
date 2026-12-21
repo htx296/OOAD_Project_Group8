@@ -8,8 +8,8 @@
 <form method="get" class="card border-0 shadow-sm mb-3" role="search" aria-label="Filter orders">
   {% if demo_empty %}<input type="hidden" name="demo" value="empty">{% endif %}
   <div class="card-body row g-2 g-md-3 align-items-end">
-    <div class="col-6 col-md-3 col-xl"><label for="h-from" class="form-label small fw-semibold">From</label><input type="date" id="h-from" class="form-control" name="date_from" autocomplete="off" value="{{ f.date_from|default:'2026-12-19' }}"></div>
-    <div class="col-6 col-md-3 col-xl"><label for="h-to" class="form-label small fw-semibold">To</label><input type="date" id="h-to" class="form-control" name="date_to" autocomplete="off" value="{{ f.date_to|default:'2026-12-19' }}"></div>
+    <div class="col-6 col-md-3 col-xl"><label for="h-from" class="form-label small fw-semibold">From</label><input type="date" id="h-from" class="form-control" name="date_from" autocomplete="off" value="{{ f.date_from|default:today_iso }}"></div>
+    <div class="col-6 col-md-3 col-xl"><label for="h-to" class="form-label small fw-semibold">To</label><input type="date" id="h-to" class="form-control" name="date_to" autocomplete="off" value="{{ f.date_to|default:today_iso }}"></div>
     <div class="col-12 col-md-3 col-xl"><label for="h-q" class="form-label small fw-semibold">Order ID</label><input type="search" inputmode="numeric" id="h-q" class="form-control" name="q" autocomplete="off" spellcheck="false" placeholder="e.g. 1052…" value="{{ f.q }}"></div>
     <div class="col-6 col-md-3 col-xl-auto"><label for="h-status" class="form-label small fw-semibold">Status</label>
       <select class="form-select" style="min-width:11rem" id="h-status" name="status"><option value="">All Statuses</option>{% for s in statuses %}<option {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
@@ -33,7 +33,7 @@
           <td class="text-end price c-total" data-label="Total">{{ o.total|vnd }}</td>
           <td class="text-body-secondary tnum c-time" data-label="Time">{{ o.when }}</td>
           <td class="text-end cell-actions c-go"><a class="btn btn-sm btn-outline-primary stretched-link" href="{% url 'staff:history_detail' o.id %}" aria-label="View details of order {{ o.id }}"><span class="go-label">View Details</span><i class="bi bi-chevron-right go-chevron" aria-hidden="true"></i></a></td>
-        <td class="text-end c-rel" data-label="Table lock">{% if o.table_locked %}<button type="button" class="btn btn-sm btn-outline-dark position-relative btn-release" hx-post="{% url 'staff:release_table' o.table %}" hx-vals='{"qs": "{{ request.GET.urlencode|escapejs }}"}' hx-swap="none"
+        <td class="text-end c-rel" data-label="Table lock">{% if o.table_locked %}<button type="button" class="btn btn-sm btn-outline-dark position-relative btn-release" hx-post="{% url 'staff:release_table' o.table_id %}" hx-vals='{"qs": "{{ request.GET.urlencode|escapejs }}"}' hx-swap="none"
             {% if o.unpaid %}data-confirm="Order #{{ o.id }} has not been paid yet. Release table {{ o.table }} anyway? The next customer who scans the QR code will be able to start a new session." data-confirm-title="Release Unpaid Table?" data-confirm-label="Release Table"{% endif %}
             aria-label="Release table {{ o.table }}"><i class="bi bi-unlock" aria-hidden="true"></i> Release table</button>{% endif %}</td>
         </tr>

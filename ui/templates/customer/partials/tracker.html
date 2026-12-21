@@ -1,12 +1,38 @@
 {% load cafe %}
-<div id="tracker" hx-get="{% url 'ordering:status_tracker' order_id %}{% if rejected %}?demo=rejected{% endif %}" hx-trigger="every 5s" hx-swap="outerHTML">
+<div id="tracker"{% if not is_terminal %} hx-get="{% url 'ordering:status_tracker' order_id %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
   {% if rejected %}
   <div class="alert alert-danger d-flex gap-2 mb-0" role="alert">
     <i class="bi bi-x-octagon-fill fs-4" aria-hidden="true"></i>
-    <div><div class="fw-bold">Order rejected by kitchen</div><div>Reason: {{ reason }}</div>
+    <div><div class="fw-bold">Order rejected by kitchen</div><div>Reason: {{ reason|default:"No reason provided" }}</div>
       <div class="small mt-1">You have not been charged. Please choose another item and order again.</div></div>
   </div>
+  {% elif cancelled %}
+  <div class="alert alert-secondary d-flex gap-2 mb-0" role="alert">
+    <i class="bi bi-alarm-fill fs-4" aria-hidden="true"></i>
+    <div><div class="fw-bold">Order cancelled — payment expired</div>
+      <div class="small mt-1">This order was not paid in time, so it was cancelled and you have not been charged. Please place a new order.</div></div>
+  </div>
   {% else %}
+  {% if can_pay %}
+  <div class="alert alert-warning d-flex flex-column gap-2 mb-3" role="status">
+    <div class="d-flex gap-2 align-items-start">
+      <i class="bi bi-wallet2 fs-5" aria-hidden="true"></i>
+      <div class="small">
+        {% if cash_pending %}
+        <div class="fw-bold">Please pay {{ order.total|vnd }} in cash at the counter.</div>
+        <div>The cashier will confirm your payment shortly.</div>
+        {% else %}
+        <div class="fw-bold">Confirmed by kitchen — ready for payment.</div>
+        <div>Complete payment before the countdown expires so the kitchen can start.</div>
+        {% endif %}
+      </div>
+    </div>
+    <a href="{% url 'ordering:payment' order_id %}" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold d-flex align-items-center justify-content-center gap-2">
+      <i class="bi bi-credit-card" aria-hidden="true"></i>
+      {% if cash_pending %}Change Payment Method / View Counter Info{% else %}Pay Now ({{ order.total|vnd }}){% endif %}
+    </a>
+  </div>
+  {% endif %}
   <ol class="tracker mb-2">
     {% for s in steps %}
     <li class="{{ s.state }}" {% if s.state == "current" %}aria-current="step"{% endif %}>
@@ -19,6 +45,8 @@
     </li>
     {% endfor %}
   </ol>
+  {% if not is_terminal %}
   <div class="small text-body-secondary d-flex align-items-center gap-2"><i class="bi bi-broadcast" aria-hidden="true"></i>Live — updates every 5&nbsp;seconds<span class="spinner-border spinner-border-sm htmx-indicator" role="status" aria-label="Refreshing…"></span></div>
+  {% endif %}
   {% endif %}
 </div>

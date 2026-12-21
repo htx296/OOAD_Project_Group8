@@ -1,4 +1,8 @@
 .venv/
+.env
 node_modules/
 __pycache__/
 db.sqlite3
+staticfiles/
+logs/
+qr_codes/

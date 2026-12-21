@@ -1,0 +1,13 @@
+{% extends "customer/base_customer.html" %}
+{% comment %} Boundary: V_OrderingWebsite (UC01 — table session expired or released by staff). {% endcomment %}
+{% block title %}Session Ended{% endblock %}
+{% block topbar_right %}{% endblock %}
+{% block content %}
+<div class="p-3 has-bottom-bar bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))">
+  <div class="card border-0 shadow-sm"><div class="card-body app-empty">
+    <div class="app-empty-icon" style="background:#f8d7da;color:#842029"><i class="bi bi-qr-code-scan" aria-hidden="true"></i></div>
+    <h2 class="h4 fw-bold">Session Ended</h2>
+    <p class="text-body-secondary mb-0">Your table session has expired or was ended by staff. Please scan the QR code on your table to start a new order.</p>
+  </div></div>
+</div>
+{% endblock %}

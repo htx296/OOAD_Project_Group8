@@ -1,5 +1,8 @@
 {% load cafe %}
 <div id="cart-body">
+  {% if error_msg %}
+  <div class="alert alert-danger d-flex gap-2 small py-2 mb-2" role="alert"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><div>{{ error_msg }}</div></div>
+  {% endif %}
   {% if cart %}
   <div class="alert alert-info d-flex gap-2 small py-2 mb-2"><i class="bi bi-info-circle-fill" aria-hidden="true"></i><div>The kitchen confirms first — you pay <strong>after</strong> confirmation.</div></div>
   <ul class="list-unstyled mb-0">
@@ -12,25 +15,25 @@
             <div class="small text-body-secondary tnum">{{ l.unit_price|vnd }} each</div>
           </div>
           <button type="button" class="btn btn-link text-danger icon-btn flex-shrink-0 mt-n1 me-n2" aria-label="Remove {{ l.name }} from cart"
-                  hx-post="{% url 'ordering:cart_remove' l.item_id %}" hx-target="#cart-body" hx-swap="outerHTML" hx-disabled-elt="this"><i class="bi bi-trash3 fs-5" aria-hidden="true"></i></button>
+                  hx-post="{% url 'ordering:cart_remove' l.cart_item_id %}" hx-target="#cart-body" hx-swap="outerHTML" hx-disabled-elt="this"><i class="bi bi-trash3 fs-5" aria-hidden="true"></i></button>
         </div>
         <div class="d-flex align-items-center justify-content-between mt-1">
           <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn btn-outline-secondary icon-btn" aria-label="Decrease quantity of {{ l.name }}"
-                    hx-post="{% url 'ordering:cart_update' l.item_id %}" hx-vals='{"delta": -1}' hx-target="#cart-body" hx-swap="outerHTML" hx-disabled-elt="this" {% if l.quantity <= 1 %}disabled{% endif %}><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
+                    hx-post="{% url 'ordering:cart_update' l.cart_item_id %}" hx-vals='{"delta": -1}' hx-target="#cart-body" hx-swap="outerHTML" hx-disabled-elt="this" {% if l.quantity <= 1 %}disabled{% endif %}><i class="bi bi-dash-lg" aria-hidden="true"></i></button>
             <span class="stepper-qty" aria-label="Quantity">{{ l.quantity }}</span>
             <button type="button" class="btn btn-outline-primary icon-btn" aria-label="Increase quantity of {{ l.name }}"
-                    hx-post="{% url 'ordering:cart_update' l.item_id %}" hx-vals='{"delta": 1}' hx-target="#cart-body" hx-swap="outerHTML" hx-disabled-elt="this"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+                    hx-post="{% url 'ordering:cart_update' l.cart_item_id %}" hx-vals='{"delta": 1}' hx-target="#cart-body" hx-swap="outerHTML" hx-disabled-elt="this"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
           </div>
           <div class="price">{{ l.line_total|vnd }}</div>
         </div>
         <div class="mt-2 mb-1">
-          <label for="note-{{ l.item_id }}" class="visually-hidden">Note for {{ l.name }}</label>
+          <label for="note-{{ l.cart_item_id }}" class="visually-hidden">Note for {{ l.name }}</label>
           <div class="input-group">
             <span class="input-group-text bg-body-tertiary border-0" aria-hidden="true"><i class="bi bi-pencil"></i></span>
-            <input type="text" id="note-{{ l.item_id }}" name="note" value="{{ l.note }}" placeholder="Add a note, e.g. less ice…" maxlength="200" autocomplete="off" enterkeyhint="done"
+            <input type="text" id="note-{{ l.cart_item_id }}" name="note" value="{{ l.note }}" placeholder="Add a note, e.g. less ice…" maxlength="255" autocomplete="off" enterkeyhint="done"
                    class="form-control bg-body-tertiary border-0" style="min-height:44px"
-                   hx-post="{% url 'ordering:cart_update' l.item_id %}" hx-trigger="change" hx-target="#cart-body" hx-swap="outerHTML">
+                   hx-post="{% url 'ordering:cart_update' l.cart_item_id %}" hx-trigger="change" hx-target="#cart-body" hx-swap="outerHTML">
           </div>
         </div>
       </div>

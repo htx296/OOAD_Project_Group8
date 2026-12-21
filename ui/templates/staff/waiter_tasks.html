@@ -4,7 +4,7 @@
 {% block title %}Service Tasks{% endblock %}
 {% block page_title %}Service Tasks{% endblock %}
 {% block content %}
-<div id="task-list" aria-live="polite" hx-get="{% url 'staff:waiter_tasks_partial' %}{% if demo %}?demo={{ demo }}{% endif %}" hx-trigger="every 5s" hx-swap="innerHTML">
+<div id="task-list" aria-live="polite" hx-get="{% url 'staff:waiter_tasks_partial' %}" hx-trigger="every 5s" hx-swap="innerHTML">
   {% include "staff/partials/waiter_list.html" %}
 </div>
 {% endblock %}

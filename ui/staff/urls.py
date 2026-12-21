@@ -5,6 +5,7 @@ from . import views
 app_name = "staff"
 urlpatterns = [
     path("login/", views.login, name="login"),
+    path("logout/", views.logout, name="logout"),
     # Kitchen
     path("kitchen/queue/", views.kitchen_queue, name="kitchen_queue"),
     path("kitchen/queue/list/", views.kitchen_queue_partial, name="kitchen_queue_partial"),
@@ -21,7 +22,7 @@ urlpatterns = [
     path("cashier/body/", views.cashier_partial, name="cashier_partial"),
     path("cashier/<int:order_id>/confirm/", views.cashier_confirm, name="cashier_confirm"),
     path("history/", views.history, name="history"),
-    path("history/release/<str:table>/", views.release_table, name="release_table"),
+    path("history/release/<int:table_id>/", views.release_table, name="release_table"),
     path("history/<int:order_id>/", views.history_detail, name="history_detail"),
     # Waiter
     path("waiter/tasks/", views.waiter_tasks, name="waiter_tasks"),

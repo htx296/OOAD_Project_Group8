@@ -296,6 +296,9 @@ form.htmx-request .btn .lbl-icon { display: none; }
 #accActionModal .modal-content { overscroll-behavior: contain; }
 /* History: compact 2-line order card on phones (whole card is the link via .stretched-link) */
 .table-history .go-chevron { display: none; }
+@media (min-width: 768px) {
+  .table-history .stretched-link::after { display: none; }
+}
 @media (max-width: 767.98px) {
   .table-history tbody tr.hist-row { position: relative; display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "id table status" "time pay total";
     column-gap: .6rem; row-gap: .15rem; align-items: center; padding: .7rem 2.4rem .7rem 1rem; min-height: 44px; -webkit-tap-highlight-color: rgba(111, 78, 55, .12); }

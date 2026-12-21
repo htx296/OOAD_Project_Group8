@@ -1,0 +1,18 @@
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+logs/
+backups/
+qr_codes/
+
+# Node / Playwright artifacts
+node_modules/
+.DS_Store
+Thumbs.db

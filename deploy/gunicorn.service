@@ -1,0 +1,20 @@
+[Unit]
+Description=QR Cafe Gunicorn WSGI Server
+After=network.target mysql.service
+
+[Service]
+User=qrcafe
+Group=www-data
+WorkingDirectory=/opt/qrcafe/ui
+EnvironmentFile=/opt/qrcafe/ui/.env
+ExecStart=/opt/qrcafe/ui/.venv/bin/gunicorn \
+    --workers 3 \
+    --bind 127.0.0.1:8000 \
+    --access-logfile - \
+    --error-logfile - \
+    config.wsgi:application
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

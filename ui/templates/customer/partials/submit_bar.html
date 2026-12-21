@@ -2,6 +2,7 @@
 <div id="submit-bar" class="bottom-bar" {% if oob %}hx-swap-oob="true"{% endif %}>
   {% if cart %}
   <form method="post" action="{% url 'ordering:cart_submit' %}">{% csrf_token %}
+    <input type="hidden" name="request_id" value="{{ request_id }}">
     <button type="submit" data-loading-text="Submitting…" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold d-flex justify-content-between align-items-center px-4">
       <span><i class="bi bi-send-fill me-2" aria-hidden="true"></i>Submit Order</span><span class="tnum">{{ cart_total|vnd }}</span></button>
   </form>

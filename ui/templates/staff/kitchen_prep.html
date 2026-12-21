@@ -5,7 +5,7 @@
 {% block page_subtitle %}Paid orders → Preparing → Ready{% endblock %}
 {% block header_actions %}<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle"><i class="bi bi-broadcast" aria-hidden="true"></i> Live<span class="d-none d-sm-inline"> · refresh 5s</span></span>{% endblock %}
 {% block content %}
-<div id="prep-board" hx-get="{% url 'staff:kitchen_prep_partial' %}{{ demo_qs }}" hx-trigger="every 5s" hx-swap="innerHTML">
+<div id="prep-board" hx-get="{% url 'staff:kitchen_prep_partial' %}" hx-trigger="every 5s" hx-swap="innerHTML">
   {% include "staff/partials/prep_board.html" %}
 </div>
 {% endblock %}

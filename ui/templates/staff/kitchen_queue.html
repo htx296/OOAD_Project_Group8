@@ -5,7 +5,7 @@
 {% block page_subtitle %}New orders waiting for review · oldest first{% endblock %}
 {% block header_actions %}<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle"><i class="bi bi-broadcast" aria-hidden="true"></i> Live<span class="d-none d-sm-inline"> · refresh 5s</span></span>{% endblock %}
 {% block content %}
-<div id="queue-list" hx-get="{% url 'staff:kitchen_queue_partial' %}{{ demo_qs }}" hx-trigger="every 5s [!document.querySelector('#rejectModal.show')]" hx-swap="innerHTML">
+<div id="queue-list" hx-get="{% url 'staff:kitchen_queue_partial' %}" hx-trigger="every 5s [!document.querySelector('#rejectModal.show')]" hx-swap="innerHTML">
   {% include "staff/partials/queue_list.html" %}
 </div>
 
