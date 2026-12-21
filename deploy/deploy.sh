@@ -38,7 +38,7 @@ git -C "${APP_DIR}" fetch --tags
 git -C "${APP_DIR}" checkout "${TARGET_TAG}"
 
 echo "[deploy] Installing dependencies..."
-"${VENV_DIR}/bin/pip" install -r "${UI_DIR}/requirements.txt"
+"${VENV_DIR}/bin/pip" install -r "${UI_DIR}/requirements-mysql.txt"
 
 echo "[deploy] Running migrations and collectstatic..."
 "${VENV_DIR}/bin/python" "${UI_DIR}/manage.py" migrate --noinput

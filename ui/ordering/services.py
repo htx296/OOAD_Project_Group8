@@ -540,3 +540,22 @@ def process_customer_payment(
             order.save(update_fields=["status"])
             return "PAID", order
         return "FAILED", order
+
+
+# ------------------------------------------------- Work without a click (run_jobs)
+def expire_unpaid_orders() -> int:
+    """UC05: cancel every Awaiting Payment order after its payment_deadline. Return how many."""
+    # TODO Person 2: same rule as lazy_expire_if_needed, for all orders. Also cancel the pending payment.
+    return 0
+
+
+def release_idle_tables() -> int:
+    """UC01: end visits after TABLE_LOCK_TIMEOUT_MINUTES without activity, free the table. Return how many."""
+    # TODO Person 2: same rule as get_active_table_session, for all tables.
+    return 0
+
+
+def delete_old_contacts() -> int:
+    """UC01: delete name and phone 7 days after contact_saved_at. Return how many."""
+    # TODO Person 2
+    return 0

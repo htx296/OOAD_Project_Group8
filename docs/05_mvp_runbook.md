@@ -48,7 +48,7 @@ Tạo database UTF-8 trước khi migrate:
 ```sql
 CREATE DATABASE qrcafe CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
-Sau đó chạy lại `manage.py migrate` và `seed_demo`.
+Cài thêm driver: `pip install -r requirements-mysql.txt`. Sau đó chạy lại `manage.py migrate` và `seed_demo`.
 
 ### 1.4. Kiểm tra tự động
 ```powershell
@@ -64,7 +64,7 @@ cd ui
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | dev fallback | Bắt buộc đặt chuỗi ngẫu nhiên mạnh trên staging/prod |
+| `DJANGO_SECRET_KEY` | — | Bắt buộc khi `DJANGO_DEBUG=False` (thiếu thì server không khởi động); đặt chuỗi ngẫu nhiên mạnh trên staging/prod |
 | `DJANGO_DEBUG` | `False` | `True` cho local dev, **`False`** trên staging/prod |
 | `DJANGO_ALLOWED_HOSTS` | `127.0.0.1,localhost` | Danh sách domain cách nhau dấu phẩy |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | — | Danh sách origin cho HTTPS proxy/tunnel (vd `https://*.trycloudflare.com`) |
@@ -104,7 +104,7 @@ cd ui
    ```bash
    HEALTH_URL="https://<staging-domain>/healthz/" ./deploy/deploy.sh v1.0.0
    ```
-   Script sẽ: backup MySQL (`MYSQL_PWD`) → checkout tag → `pip install -r ui/requirements.txt` → `migrate --noinput` → `collectstatic --noinput` → `sudo systemctl restart gunicorn` → `curl --retry 5 --retry-delay 1 --retry-all-errors` kiểm tra `/healthz/`. Nếu fail sẽ tự động gọi `rollback.sh <prev_tag> <backup_file>`.
+   Script sẽ: backup MySQL (`MYSQL_PWD`) → checkout tag → `pip install -r ui/requirements-mysql.txt` → `migrate --noinput` → `collectstatic --noinput` → `sudo systemctl restart gunicorn` → `curl --retry 5 --retry-delay 1 --retry-all-errors` kiểm tra `/healthz/`. Nếu fail sẽ tự động gọi `rollback.sh <prev_tag> <backup_file>`.
 3. **Rollback thủ công:**
    ```bash
    HEALTH_URL="https://<staging-domain>/healthz/" ./deploy/rollback.sh v0.9.0 backups/db_YYYYMMDD_HHMMSS.sql.gz

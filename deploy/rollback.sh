@@ -30,7 +30,7 @@ echo "[rollback] Checking out ${PREV_TAG}..."
 git -C "${APP_DIR}" checkout "${PREV_TAG}"
 
 echo "[rollback] Re-installing dependencies and collecting static files..."
-"${VENV_DIR}/bin/pip" install -r "${UI_DIR}/requirements.txt"
+"${VENV_DIR}/bin/pip" install -r "${UI_DIR}/requirements-mysql.txt"
 "${VENV_DIR}/bin/python" "${UI_DIR}/manage.py" collectstatic --noinput
 
 echo "[rollback] Restarting gunicorn..."

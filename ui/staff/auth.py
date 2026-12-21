@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from staff.models import StaffAccount, StaffSession
+from staff.services.waiter import reassign_open_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -46,9 +47,27 @@ def create_staff_session(staff: StaffAccount) -> StaffSession:
 
 
 def invalidate_staff_session(token: str) -> int:
-    if not token:
+    """Log out of one browser. A Waiter's open tasks go to another Waiter."""
+    session = StaffSession.objects.filter(session_id=token or "", is_valid=True).first()
+    if not session:
         return 0
-    return StaffSession.objects.filter(session_id=token, is_valid=True).update(is_valid=False)
+    ended = StaffSession.objects.filter(session_id=token, is_valid=True).update(is_valid=False)
+    reassign_open_tasks(session.staff_id)
+    return ended
+
+
+def end_all_sessions(staff_id: int) -> None:
+    """UC14: sign this person out everywhere.
+
+    Call it after saving a deactivation, a role change or a new password, in one transaction:
+
+        with transaction.atomic():
+            staff = StaffAccount.objects.select_for_update().get(pk=staff_id)
+            ... change and save ...
+            end_all_sessions(staff_id)
+    """
+    StaffSession.objects.filter(staff_id=staff_id, is_valid=True).update(is_valid=False)
+    reassign_open_tasks(staff_id)
 
 
 def staff_required(*allowed_roles: str):

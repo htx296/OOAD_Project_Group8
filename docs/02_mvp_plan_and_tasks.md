@@ -1,5 +1,7 @@
 # Giai đoạn 2: Kế hoạch Triển khai MVP-First (Cập nhật sau khi đọc Codebase `ui/`)
 
+> **The current task division is in `06_team_tasks.md`** (it replaces the one below).
+
 **Dự án:** QR Code-Based Dine-In Cafe Ordering System (OOAD Project – Group 8)  
 **Chiến lược:** Tận dụng trực tiếp project Django 5.2 hiện có trong `ui/` (đã hoàn thiện ~85–90% giao diện FE), thay thế từng lát cắt dọc (*vertical slices*) từ dữ liệu mock in-memory sang MySQL 8.0 + Auth/RBAC thật để đạt **Walking Skeleton (M1)** sớm nhất.
 

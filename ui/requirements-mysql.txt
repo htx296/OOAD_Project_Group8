@@ -1,0 +1,3 @@
+# Only needed for MySQL 8. On Linux and Mac it needs the MySQL development files first.
+-r requirements.txt
+mysqlclient==2.3.2

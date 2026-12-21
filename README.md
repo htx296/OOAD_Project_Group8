@@ -12,23 +12,35 @@ System Analysis and Design group project: a QR-code based ordering system for a 
 | `report/diagrams/state/` | Order state machine renderer (Python) |
 | `report/diagrams/design/` | Python (Pillow) renderers for the Astah-style Chapter 4 diagrams (package, class, deployment, ERD, screen flows). They were written for the authoring environment and use absolute paths; adjust the paths before running. |
 | `report/notes/` | Business decisions, change log and review notes |
-| `ui/` | Clickable UI prototype (Django 5.2 + Bootstrap 5 + HTMX + Chart.js, mobile-first) used for the report's UI figures |
+| `docs/06_team_tasks.md` | **Who builds what now**: remaining tasks per person, rules and checks |
+| `ui/` | The system (Django 5.2 + Bootstrap 5 + HTMX + Chart.js, mobile-first). Ordering, payment, kitchen and waiter screens use the database; the Manager screens and Item Availability still show sample data |
 
-## Running the UI prototype
+## Running the system
+
+You need Python 3.12 or newer. On Windows, `instruction.md` has the same steps for PowerShell (in Vietnamese).
 
 ```bash
 cd ui
-python -m venv .venv && . .venv/bin/activate
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
+export DJANGO_DEBUG=True             # or copy .env.example to .env, which sets it for you
+python manage.py migrate
+python manage.py seed_demo           # accounts, tables and menu; prints the staff password
+python manage.py seed_orders         # sample orders in every status
+python manage.py generate_qr --base-url http://127.0.0.1:8000
 python manage.py runserver
 ```
 
-Pages use mock data (`config/mock_data.py`); no database setup is needed.
+In a second terminal: `python manage.py run_jobs` (cancels unpaid orders, frees idle tables, assigns Waiters).
 
-- Customer flow (phone): <http://127.0.0.1:8000/t/demo/> (QR link) → contact info → menu → cart → payment → tracking. `/t/demo/?demo=locked` shows the "Table in use" screen.
-- Staff screens: <http://127.0.0.1:8000/staff/login/> (Kitchen, Cashier, Waiter) and `/staff/manage/` (Manager).
+- Customer: open the picture `ui/qr_codes/table_01.png` and scan it, or open its address (`/t/<code>/`).
+- Staff: <http://127.0.0.1:8000/staff/login/> with `kitchen.tuan`, `cashier.minh`, `waiter.lan`, `waiter.khoa` or `manager.hoa`.
+- Use a separate browser window (private window) for each role, because one browser keeps one login.
+- Fresh orders: `python manage.py seed_orders --reset`. **This deletes all orders in the selected database.**
+- Tests: `python manage.py test`.
+- MySQL 8: `pip install -r requirements-mysql.txt` and the `DB_...` settings in `docs/05_mvp_runbook.md`.
 
 Front-end libraries are vendored in `ui/static/vendor/`; `package.json` only records their versions.
 Screenshots for the report are produced with Playwright via `ui/tools/shoot.js`.
 
-Set `DJANGO_SECRET_KEY` in the environment for anything beyond local demo use.
+Without `DJANGO_DEBUG=True`, the system starts only if `DJANGO_SECRET_KEY` is set.
