@@ -6,7 +6,6 @@ boundary ":CashierPage" as CP
 control ":PaymentController" as PC
 entity ":Order" as O
 entity ":Payment" as P
-entity ":TableSession" as T
 K -> CP ++ : openPendingCashList()
 CP -> PC ++ : getPendingCashOrders()
 PC -> O ++ : findAwaitingCash()
@@ -37,10 +36,6 @@ alt found and payable
     return Success
     PC -> O ++ : setStatus(Paid)
     return updated
-    opt order already Served
-      PC -> T ++ : releaseLock()
-      return released
-    end
     PC --> CP : true (Paid)
     CP -> K : showPaid()
   else deadline elapsed or order cancelled (A2)

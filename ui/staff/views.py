@@ -44,6 +44,7 @@ ORDERS = {o["id"]: o for o in copy.deepcopy(md.ORDERS + _EXTRA + md.HISTORY_PAST
 TODAY = "2026-12-19"
 READY_AGO = {1043: 2, 1042: 5}
 ITEMS = {i["id"]: dict(i) for i in copy.deepcopy(md.MENU_ITEMS)}
+LOCKED_TABLES = {}   # table -> True while its table session lock is held (UC01); the Cashier releases it (UC12)
 STATE = {"served_today": 14, "cash_confirmed": 18, "cash_collected": 2350000, "rejected": {}}
 
 
@@ -306,9 +307,37 @@ def _history_rows(request):
     return sorted(rows, key=lambda o: (o["date"], o["id"]), reverse=True)
 
 
+_PAID = ("Paid", "Preparing", "Ready", "Served")
+
+
+def _mark_release(rows):
+    """Add the 'Release table' state to the newest order of every locked table (UC12)."""
+    if not LOCKED_TABLES:
+        for o in ORDERS.values():
+            if o.get("date", TODAY) == TODAY and o["status"] not in ("Rejected", "Cancelled", "Pending") and NOW_MIN - _mins(o["created"]) < 120:
+                LOCKED_TABLES[o["table"]] = True
+    newest = {}
+    for o in rows:
+        if o["date"] == TODAY and o["status"] not in ("Rejected", "Cancelled", "Pending") and (o["table"] not in newest or o["id"] > newest[o["table"]]["id"]):
+            newest[o["table"]] = o
+    for o in rows:
+        o["table_locked"] = newest.get(o["table"]) is o and LOCKED_TABLES.get(o["table"], False)
+        o["unpaid"] = o["status"] not in _PAID
+    return rows
+
+
+@require_POST
+def release_table(request, table):
+    """UC12 'Release table': M_TableSession.releaseLock() so the next customer can scan (the 2 h idle expiry is only the safety net)."""
+    LOCKED_TABLES[table] = False
+    resp = HttpResponse(status=204)
+    resp["HX-Redirect"] = reverse("staff:history") + (("?" + request.POST.get("qs")) if request.POST.get("qs") else "") 
+    return resp
+
+
 def history(request):
     role = "Manager" if request.GET.get("as") == "manager" else "Cashier"
-    rows = _history_rows(request)
+    rows = _mark_release(_history_rows(request))
     ctx = staff_context(role, "history", badges=_badges(), orders=rows, total_rows=len(rows),
                         statuses=["Pending", "Awaiting Payment", "Paid", "Preparing", "Ready", "Served", "Rejected", "Cancelled"],
                         methods=["Cash", "Bank card", "E-wallet"], f=request.GET, demo_empty=_demo_empty(request),

@@ -20,3 +20,6 @@ Source of fix specs: /home/user/report_extract/review/EXTERNAL_CHECK.md (section
 | R1-4.6 SRP split | Do not split. Add one sentence in §4.2 stating the trade-off (kept as single classes for a small system; candidates for splitting later). |
 | R1-8.5 competitors | Do not name competitors. Leave. |
 | Payment methods | Cash / E-wallet (simulated) / Bank card (simulated). Cashier only waits for cash. |
+
+## R5 (user, 2026-12-21)
+- C01 table lock: idle timeout 2 hours (was 15 min). No automatic release on Paid+Served. The Cashier (Manager inherits) releases the table manually with "Release table" on Orders & Transactions (UC12) once the customer has paid / left. 2 h expiry is the safety net.

@@ -1,0 +1,2795 @@
+{
+ "M_Role": {
+  "attrs": [
+   {
+    "name": "role_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "role_name",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getRole(roleId)",
+    "inp": "roleId: Integer",
+    "out": "M_Role",
+    "acc": "public"
+   },
+   {
+    "sig": "getPermissions()",
+    "inp": "None",
+    "out": "List<String>",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_StaffAccount": {
+  "attrs": [
+   {
+    "name": "staff_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "username",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "password_hash",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "full_name",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "role_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "is_active",
+    "type": "Boolean",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "findByUsername(username)",
+    "inp": "username: String",
+    "out": "M_StaffAccount",
+    "acc": "public"
+   },
+   {
+    "sig": "findAll()",
+    "inp": "None",
+    "out": "List<M_StaffAccount>",
+    "acc": "public"
+   },
+   {
+    "sig": "isUsernameUnique(username, excludeStaffId)",
+    "inp": "username: String, excludeStaffId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "findOnDutyWaiters()",
+    "inp": "None",
+    "out": "List<M_StaffAccount>",
+    "acc": "public"
+   },
+   {
+    "sig": "save(account)",
+    "inp": "account: M_StaffAccount",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_Session": {
+  "attrs": [
+   {
+    "name": "session_id",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "staff_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "role",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "created_at",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "expires_at",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "is_valid",
+    "type": "Boolean",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "create(staffId, role)",
+    "inp": "staffId: Integer, role: String",
+    "out": "M_Session",
+    "acc": "public"
+   },
+   {
+    "sig": "isValid()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "invalidate()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "invalidateAll(staffId)",
+    "inp": "staffId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_Table": {
+  "attrs": [
+   {
+    "name": "table_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "table_number",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "qr_code_url",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "status",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "findById(tableId)",
+    "inp": "tableId: Integer",
+    "out": "M_Table",
+    "acc": "public"
+   },
+   {
+    "sig": "isAvailable()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "generateQRCode()",
+    "inp": "None",
+    "out": "Image",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_TableSession": {
+  "attrs": [
+   {
+    "name": "table_session_id",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "table_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "contact_name",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "contact_phone",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "contact_saved_at",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "locked_by",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "last_activity",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "started_at",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "is_active",
+    "type": "Boolean",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "create(tableId, deviceToken)",
+    "inp": "tableId: Integer, deviceToken: String",
+    "out": "M_TableSession",
+    "acc": "public"
+   },
+   {
+    "sig": "validateSession()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "endSession()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "findActiveByTable(tableId)",
+    "inp": "tableId: Integer",
+    "out": "M_TableSession",
+    "acc": "public"
+   },
+   {
+    "sig": "acquireLock(deviceToken)",
+    "inp": "deviceToken: String",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "releaseLock()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "releaseIdleLocks(timeoutMinutes)",
+    "inp": "timeoutMinutes: Integer",
+    "out": "Integer",
+    "acc": "public"
+   },
+   {
+    "sig": "purgeContactInfo(retentionDays)",
+    "inp": "retentionDays: Integer",
+    "out": "Integer",
+    "acc": "public"
+   },
+   {
+    "sig": "saveContactInfo(name, phone)",
+    "inp": "name: String, phone: String",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_Category": {
+  "attrs": [
+   {
+    "name": "category_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "display_order",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "is_active",
+    "type": "Boolean",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "findAll()",
+    "inp": "None",
+    "out": "List<M_Category>",
+    "acc": "public"
+   },
+   {
+    "sig": "exists(categoryId)",
+    "inp": "categoryId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "save(data)",
+    "inp": "data: Dictionary",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "setActive(categoryId, flag)",
+    "inp": "categoryId: Integer, flag: Boolean",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_MenuItem": {
+  "attrs": [
+   {
+    "name": "item_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "category_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "name",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "description",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "price",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "image_url",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "is_available",
+    "type": "Boolean",
+    "acc": "private"
+   },
+   {
+    "name": "is_active",
+    "type": "Boolean",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "findByCategory(categoryId)",
+    "inp": "categoryId: Integer",
+    "out": "List<M_MenuItem>",
+    "acc": "public"
+   },
+   {
+    "sig": "findAllActive()",
+    "inp": "None",
+    "out": "List<M_MenuItem>",
+    "acc": "public"
+   },
+   {
+    "sig": "findById(itemId)",
+    "inp": "itemId: Integer",
+    "out": "M_MenuItem",
+    "acc": "public"
+   },
+   {
+    "sig": "checkAvailability(itemId)",
+    "inp": "itemId: Integer",
+    "out": "Dictionary {available: Boolean, price: Decimal}",
+    "acc": "public"
+   },
+   {
+    "sig": "isReferenced(itemId)",
+    "inp": "itemId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "deactivate()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "save(data)",
+    "inp": "data: Dictionary",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "saveStatus(status)",
+    "inp": "status: String",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "delete()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_Cart": {
+  "attrs": [
+   {
+    "name": "cart_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "table_session_id",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "/total_amount",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "updated_at",
+    "type": "Datetime",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "addItem(cartItem)",
+    "inp": "cartItem: M_CartItem",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "getItems()",
+    "inp": "None",
+    "out": "List<M_CartItem>",
+    "acc": "public"
+   },
+   {
+    "sig": "updateItem(cartItemId, qty, notes)",
+    "inp": "cartItemId: Integer, qty: Integer, notes: String",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "recalculateTotal()",
+    "inp": "None",
+    "out": "Decimal",
+    "acc": "public"
+   },
+   {
+    "sig": "clear()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "removeItem(cartItemId)",
+    "inp": "cartItemId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_CartItem": {
+  "attrs": [
+   {
+    "name": "cart_item_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "cart_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "item_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "quantity",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "notes",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "unit_price",
+    "type": "Decimal",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "create(itemId, qty, notes)",
+    "inp": "itemId: Integer, qty: Integer, notes: String",
+    "out": "M_CartItem",
+    "acc": "public"
+   },
+   {
+    "sig": "getLineSubtotal()",
+    "inp": "None",
+    "out": "Decimal",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_Order": {
+  "attrs": [
+   {
+    "name": "order_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "table_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "table_session_id",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "created_at",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "request_id",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "status",
+    "type": "OrderStatus",
+    "acc": "private"
+   },
+   {
+    "name": "total_amount",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "rejection_reason",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "payment_deadline",
+    "type": "Datetime",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "findById(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_Order",
+    "acc": "public"
+   },
+   {
+    "sig": "findByRequestId(requestId)",
+    "inp": "requestId: String",
+    "out": "M_Order",
+    "acc": "public"
+   },
+   {
+    "sig": "setStatus(status)",
+    "inp": "status: OrderStatus",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "saveReason(reason)",
+    "inp": "reason: String",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "startPaymentDeadline()",
+    "inp": "None",
+    "out": "Datetime",
+    "acc": "public"
+   },
+   {
+    "sig": "markCancelled()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "create(tableSessionId, requestId, total, timestamp, status)",
+    "inp": "tableSessionId: String, requestId: String, total: Decimal, timestamp: Datetime, status: OrderStatus",
+    "out": "M_Order",
+    "acc": "public"
+   },
+   {
+    "sig": "findToday()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "findAwaitingCash()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "findByFilters(filters)",
+    "inp": "filters: Dictionary",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "findByPeriod(start, end)",
+    "inp": "start: Date, end: Date",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "getItems(orderId)",
+    "inp": "orderId: Integer",
+    "out": "List<M_OrderItem>",
+    "acc": "public"
+   },
+   {
+    "sig": "getTotalAndDeadline(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Dictionary",
+    "acc": "public"
+   },
+   {
+    "sig": "findExpired()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_OrderItem": {
+  "attrs": [
+   {
+    "name": "order_item_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "order_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "item_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "item_name_snapshot",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "unit_price_snapshot",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "quantity",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "/subtotal",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "notes",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getItems(orderId)",
+    "inp": "orderId: Integer",
+    "out": "List<M_OrderItem>",
+    "acc": "public"
+   },
+   {
+    "sig": "calculateLineTotal()",
+    "inp": "None",
+    "out": "Decimal",
+    "acc": "public"
+   },
+   {
+    "sig": "create(orderId, itemSnapshot, qty, notes)",
+    "inp": "orderId: Integer, itemSnapshot: M_MenuItem, qty: Integer, notes: String",
+    "out": "M_OrderItem",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_KitchenQueue": {
+  "attrs": [
+   {
+    "name": "order_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "enqueued_at",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "/priority_order",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "enqueue(order)",
+    "inp": "order: M_Order",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "getPendingOrders()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "remove(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_Payment": {
+  "attrs": [
+   {
+    "name": "payment_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "order_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "method",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "amount",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "status",
+    "type": "PaymentStatus",
+    "acc": "private"
+   },
+   {
+    "name": "confirmed_by_staff_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "paid_at",
+    "type": "Datetime",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "create(orderId, method, amount, status)",
+    "inp": "orderId: Integer, method: String, amount: Decimal, status: PaymentStatus",
+    "out": "M_Payment",
+    "acc": "public"
+   },
+   {
+    "sig": "getPaymentState(orderId)",
+    "inp": "orderId: Integer",
+    "out": "String",
+    "acc": "public"
+   },
+   {
+    "sig": "findByOrders(orderIds)",
+    "inp": "orderIds: List<Integer>",
+    "out": "List<M_Payment>",
+    "acc": "public"
+   },
+   {
+    "sig": "findSuccessfulByPeriod(start, end)",
+    "inp": "start: Date, end: Date",
+    "out": "List<M_Payment>",
+    "acc": "public"
+   },
+   {
+    "sig": "confirm(staffId)",
+    "inp": "staffId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "setStatus(status)",
+    "inp": "status: PaymentStatus",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "findPendingCash(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_Payment",
+    "acc": "public"
+   },
+   {
+    "sig": "getPayment(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_Payment",
+    "acc": "public"
+   },
+   {
+    "sig": "markCancelled()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "updateMethod(method)",
+    "inp": "method: String",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_ServiceEvent": {
+  "attrs": [
+   {
+    "name": "service_event_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "order_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "waiter_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "assigned_at",
+    "type": "Datetime",
+    "acc": "private"
+   },
+   {
+    "name": "served_at",
+    "type": "Datetime",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "createUnassigned(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_ServiceEvent",
+    "acc": "public"
+   },
+   {
+    "sig": "findByOrder(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_ServiceEvent",
+    "acc": "public"
+   },
+   {
+    "sig": "markServed(servedAt)",
+    "inp": "servedAt: Datetime",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "assignIfUnassigned(orderId, waiterId)",
+    "inp": "orderId: Integer, waiterId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "findOpenTasks(waiterId)",
+    "inp": "waiterId: Integer",
+    "out": "List<M_ServiceEvent>",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_Notification": {
+  "attrs": [
+   {
+    "name": "notification_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "order_id",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "recipient_type",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "recipient_id",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "message",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "is_read",
+    "type": "Boolean",
+    "acc": "private"
+   },
+   {
+    "name": "created_at",
+    "type": "Datetime",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "notify(total, paymentOptions)",
+    "inp": "total: Decimal, paymentOptions: List",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "notifyRejection(reason)",
+    "inp": "reason: String",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "markAsRead()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "notifyCancellation(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "M_SalesReport": {
+  "attrs": [
+   {
+    "name": "report_id",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "start_date",
+    "type": "Date",
+    "acc": "private"
+   },
+   {
+    "name": "end_date",
+    "type": "Date",
+    "acc": "private"
+   },
+   {
+    "name": "total_revenue",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "daily_revenue",
+    "type": "Dictionary<Date, Decimal>",
+    "acc": "private"
+   },
+   {
+    "name": "order_counts_by_status",
+    "type": "Dictionary",
+    "acc": "private"
+   },
+   {
+    "name": "top_selling_items",
+    "type": "List",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "create(revenue, dailyRevenue, orders, topItems)",
+    "inp": "revenue: Decimal, dailyRevenue: Dictionary, orders: Dictionary, topItems: List",
+    "out": "M_SalesReport",
+    "acc": "public"
+   },
+   {
+    "sig": "toChartDataset()",
+    "inp": "None",
+    "out": "JSON",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_LoginPage": {
+  "attrs": [
+   {
+    "name": "usernameField",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "passwordField",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "errorMessage",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayLoginForm()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "submit(username, password)",
+    "inp": "username: String, password: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showErrorMessage(message)",
+    "inp": "message: String",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_Dashboard": {
+  "attrs": [
+   {
+    "name": "staffRole",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "navigationItems",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "activePanel",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayRoleDashboard(role)",
+    "inp": "role: String",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "selectLogOut()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_OrderingWebsite": {
+  "attrs": [
+   {
+    "name": "qrUrl",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "tableId",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "errorBanner",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "scanQR()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openLink(url)",
+    "inp": "url: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showErrorMessage(message)",
+    "inp": "message: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "displayMenu(table)",
+    "inp": "table: M_Table",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "enterNameAndPhone()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showTableInUse()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_MenuPage": {
+  "attrs": [
+   {
+    "name": "tableId",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "categoryList",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "menuItems",
+    "type": "List",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayMenu(table)",
+    "inp": "table: M_Table",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "displayItems(items)",
+    "inp": "items: List",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showEmptyState()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "selectItem(itemId)",
+    "inp": "itemId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openMenu()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "chooseCategory(categoryId)",
+    "inp": "categoryId: Integer",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_ItemDetailView": {
+  "attrs": [
+   {
+    "name": "itemData",
+    "type": "Object",
+    "acc": "private"
+   },
+   {
+    "name": "quantityInput",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "notesInput",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayItemDetails(item)",
+    "inp": "item: M_MenuItem",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "allowSelection()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showSoldOut()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "disableAddToCart()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "addToCart(itemId, qty, notes)",
+    "inp": "itemId: Integer, qty: Integer, notes: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showAddedItem()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showUnavailableMessage()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_CartPage": {
+  "attrs": [
+   {
+    "name": "cartItems",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "totalAmount",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "submitButton",
+    "type": "Boolean",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayCart(cart)",
+    "inp": "cart: M_Cart",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "displayUpdatedCart(cart)",
+    "inp": "cart: M_Cart",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showEmptyCart()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showChanges(changedItems)",
+    "inp": "changedItems: List",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openCart()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "editItem(cartItemId, qty, notes)",
+    "inp": "cartItemId: Integer, qty: Integer, notes: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "removeItem(cartItemId)",
+    "inp": "cartItemId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectSubmitOrder()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "requestValidQuantity()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "disableSubmit()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showOrderId()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showRequiredCorrection()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "requestCartReview()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_OrderStatusPage": {
+  "attrs": [
+   {
+    "name": "orderId",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "tableNumber",
+    "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "currentStatus",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayOrderStatus(order)",
+    "inp": "order: M_Order",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "updateStatusDisplay(status)",
+    "inp": "status: String",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showRejectionReason(reason)",
+    "inp": "reason: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showCancelledStatus()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openOrderStatus()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "denyDisclosure()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "keepLastKnownState()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "allowRetry()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_OrderReviewPage": {
+  "attrs": [
+   {
+    "name": "pendingQueue",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "selectedOrder",
+    "type": "Object",
+    "acc": "private"
+   },
+   {
+    "name": "reasonInput",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayOrderDetails(order)",
+    "inp": "order: M_Order",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "requestReason()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "displayUpdatedState(status)",
+    "inp": "status: String",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "openPendingOrder(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectConfirm()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectReject(reason)",
+    "inp": "reason: String",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_PaymentPage": {
+  "attrs": [
+   {
+    "name": "orderTotal",
+    "type": "Decimal",
+    "acc": "private"
+   },
+   {
+    "name": "paymentMethods",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "paymentDeadline",
+    "type": "Datetime",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayPaymentInfo(info)",
+    "inp": "info: Object",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "selectMethod(method)",
+    "inp": "method: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "notifyPaid()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "notifyCancelled()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openPaymentRequest()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showExistingResult()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showCurrentStatus()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "denyDisclosure()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showCashInstruction(orderId, amount)",
+    "inp": "orderId: Integer, amount: Decimal",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_CashierPage": {
+  "attrs": [
+   {
+    "name": "pendingCashOrders",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "selectedOrderId",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayPendingCash(orders)",
+    "inp": "orders: List",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "confirmCashReceived(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openPendingCashList()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectOrder(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "searchByOrderId(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showCurrentStatus()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showPaid()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showCancelled()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_PreparationPage": {
+  "attrs": [
+   {
+    "name": "paidOrders",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "activeOrder",
+    "type": "Object",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayOrderDetails(order)",
+    "inp": "order: M_Order",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showPreparing()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showReady()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showErrorMessage(message)",
+    "inp": "message: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectPaidOrder(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "startPreparation()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectReady()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "displayCurrentStatus()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_ServiceTaskPage": {
+  "attrs": [
+   {
+    "name": "assignedOrders",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "selectedTask",
+    "type": "Object",
+    "acc": "private"
+   },
+   {
+    "name": "pollIntervalSeconds",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "showServiceTask(order)",
+    "inp": "order: M_Order",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "displayItemsAndTable(order)",
+    "inp": "order: M_Order",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showServedConfirmation()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "confirmServed(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showErrorMessage(message)",
+    "inp": "message: String",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "pollAssignedTasks()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_MenuManagementPage": {
+  "attrs": [
+   {
+    "name": "menuItems",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "categories",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "changeForm",
+    "type": "Object",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayRecords(items, categories)",
+    "inp": "items: List, categories: List",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "displayChangeForm()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showUpdatedMenu()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "requestCorrection(errors)",
+    "inp": "errors: List",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showRefreshedList()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "openMenuManagement()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectAction(action)",
+    "inp": "action: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "submitChange(data)",
+    "inp": "data: Dictionary",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "confirmDelete(itemId)",
+    "inp": "itemId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "cancel()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "keepExistingData()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showDeactivated()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "requestCategoryToggle(categoryId)",
+    "inp": "categoryId: Integer",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_StaffAccountPage": {
+  "attrs": [
+   {
+    "name": "accountList",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "roleOptions",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "accountForm",
+    "type": "Object",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayAccountsAndRoles(accounts)",
+    "inp": "accounts: List",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showAccountAndRole(account)",
+    "inp": "account: M_StaffAccount",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showCorrectionRequired(errors)",
+    "inp": "errors: List",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "denyAccess()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openStaffAccountList()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectCreateOrUpdate(details, role)",
+    "inp": "details: Dictionary, role: String",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_HistoryPage": {
+  "attrs": [
+   {
+    "name": "filterForm",
+    "type": "Object",
+    "acc": "private"
+   },
+   {
+    "name": "historyRecords",
+    "type": "List",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayHistoryRecords(records)",
+    "inp": "records: List",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showEmptyResult()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "requestCorrection(errors)",
+    "inp": "errors: List",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "noDisclosure()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "openOrdersAndTransactions()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "enterFilters(dateRange, orderId, table, status, method)",
+    "inp": "dateRange: String, orderId: Integer, table: Integer, status: String, method: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectRecord(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "updateStatusDisplay()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "keepLastKnownList()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "allowRetry()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "releaseTable(tableId)",
+    "inp": "tableId: Integer",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "confirmRelease(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "showTableReleased(tableId)",
+    "inp": "tableId: Integer",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_HistoryDetailView": {
+  "attrs": [
+   {
+    "name": "orderRecord",
+    "type": "Object",
+    "acc": "private"
+   },
+   {
+    "name": "orderItems",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "paymentRecord",
+    "type": "Object",
+    "acc": "private"
+   },
+   {
+    "name": "contactInfo",
+    "type": "Object",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayItemAndPaymentDetails(order, payment)",
+    "inp": "order: M_Order, payment: M_Payment",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showContactInfo()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "openDetail(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_SalesReportPage": {
+  "attrs": [
+   {
+    "name": "startDate",
+    "type": "Date",
+    "acc": "private"
+   },
+   {
+    "name": "endDate",
+    "type": "Date",
+    "acc": "private"
+   },
+   {
+    "name": "chartCanvas",
+    "type": "Object",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "displayTablesAndCharts(report)",
+    "inp": "report: M_SalesReport",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showNoDataMessage()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "requestValidPeriod()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "selectDateRange(start, end)",
+    "inp": "start: Date, end: Date",
+    "out": "Void",
+    "acc": "public"
+   }
+  ]
+ },
+ "V_ItemAvailabilityPage": {
+  "attrs": [
+   {
+    "name": "availableItems",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "selectedItem",
+    "type": "Object",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "openAvailabilityPanel()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "displayItemList()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "selectItem(itemId, status)",
+    "inp": "itemId: Integer, status: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "showUpdatedStatus()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showCurrentStatus()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showErrorMessage(message)",
+    "inp": "message: String",
+    "out": "Void",
+    "acc": "public"
+   },
+   {
+    "sig": "keepLastKnownData()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
+    "sig": "showRefreshedList()",
+    "inp": "None",
+    "out": "HTML",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_AuthController": {
+  "attrs": [
+   {
+    "name": "sessionTimeout",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "hashAlgorithm",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "login(username, password)",
+    "inp": "username: String, password: String",
+    "out": "M_Session / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "verifyCredentials(username, password)",
+    "inp": "username: String, password: String",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "checkActiveStatus(account)",
+    "inp": "account: M_StaffAccount",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "logout(sessionId)",
+    "inp": "sessionId: String",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_SessionController": {
+  "attrs": [
+   {
+    "name": "activeSessions",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "lockTimeoutMinutes",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "startSession(tableId, deviceToken)",
+    "inp": "tableId: Integer, deviceToken: String",
+    "out": "M_TableSession / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "validateTable(tableId)",
+    "inp": "tableId: Integer",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "getActiveSession(id)",
+    "inp": "id: String",
+    "out": "M_TableSession",
+    "acc": "public"
+   },
+   {
+    "sig": "saveContactInfo(sessionId, name, phone)",
+    "inp": "sessionId: String, name: String, phone: String",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "releaseExpiredLocks()",
+    "inp": "None",
+    "out": "Integer",
+    "acc": "public"
+   },
+   {
+    "sig": "purgeContactData()",
+    "inp": "None",
+    "out": "Integer",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_MenuController": {
+  "attrs": [
+   {
+    "name": "menuCache",
+    "type": "List",
+    "acc": "private"
+   },
+   {
+    "name": "cacheExpirySeconds",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getMenuItems(categoryId)",
+    "inp": "categoryId: Integer (optional)",
+    "out": "List<M_MenuItem>",
+    "acc": "public"
+   },
+   {
+    "sig": "getItemDetails(itemId)",
+    "inp": "itemId: Integer",
+    "out": "M_MenuItem",
+    "acc": "public"
+   },
+   {
+    "sig": "getMenuAndCategories()",
+    "inp": "None",
+    "out": "Dictionary",
+    "acc": "public"
+   },
+   {
+    "sig": "saveChange(data)",
+    "inp": "data: Dictionary",
+    "out": "Boolean / Errors",
+    "acc": "public"
+   },
+   {
+    "sig": "setAvailability(itemId, status)",
+    "inp": "itemId: Integer, status: Boolean",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "validateItem(data)",
+    "inp": "data: Map",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "validateCategory(data)",
+    "inp": "data: Map",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "toggleCategory(categoryId, flag)",
+    "inp": "categoryId: Integer, flag: Boolean",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "invalidateMenuCache()",
+    "inp": "None",
+    "out": "Void",
+    "acc": "private"
+   }
+  ]
+ },
+ "C_CartController": {
+  "attrs": [
+   {
+    "name": "maxItemQuantity",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "addItem(sessionId, itemId, qty, notes)",
+    "inp": "sessionId: String, itemId: Integer, qty: Integer, notes: String",
+    "out": "M_Cart",
+    "acc": "public"
+   },
+   {
+    "sig": "getCart(sessionId)",
+    "inp": "sessionId: String",
+    "out": "M_Cart",
+    "acc": "public"
+   },
+   {
+    "sig": "updateCart(cartItemId, qty, notes)",
+    "inp": "cartItemId: Integer, qty: Integer, notes: String",
+    "out": "M_Cart / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "removeItem(cartItemId)",
+    "inp": "cartItemId: Integer",
+    "out": "M_Cart",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_OrderController": {
+  "attrs": [
+   {
+    "name": "processedRequestIds",
+    "type": "Set",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "submitOrder(sessionId, requestId)",
+    "inp": "sessionId: String, requestId: String",
+    "out": "M_Order / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "checkDuplicate(requestId)",
+    "inp": "requestId: String",
+    "out": "M_Order / None",
+    "acc": "private"
+   },
+   {
+    "sig": "validateCartAndPrices(cart)",
+    "inp": "cart: M_Cart",
+    "out": "ValidationResult",
+    "acc": "private"
+   }
+  ]
+ },
+ "C_ReviewController": {
+  "attrs": [
+   {
+    "name": "paymentWindowMinutes",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getOrder(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_Order",
+    "acc": "public"
+   },
+   {
+    "sig": "confirmOrder(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "rejectOrder(orderId, reason)",
+    "inp": "orderId: Integer, reason: String",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "validateReason(reason)",
+    "inp": "reason: String",
+    "out": "Boolean",
+    "acc": "private"
+   }
+  ]
+ },
+ "C_PaymentController": {
+  "attrs": [
+   {
+    "name": "scheduler",
+    "type": "APScheduler",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getPaymentInfo(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Dictionary",
+    "acc": "public"
+   },
+   {
+    "sig": "pay(orderId, sessionId, method)",
+    "inp": "orderId: Integer, sessionId: String, method: String",
+    "out": "M_Payment / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "confirmCashPayment(orderId, staffId)",
+    "inp": "orderId: Integer, staffId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "expireUnpaidOrders()",
+    "inp": "None",
+    "out": "Integer",
+    "acc": "public"
+   },
+   {
+    "sig": "getPendingCashOrders()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "recheckPayable(order)",
+    "inp": "order: M_Order",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "simulateSuccessfulPayment()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "private"
+   }
+  ]
+ },
+ "C_TrackingController": {
+  "attrs": [
+   {
+    "name": "pollIntervalSeconds",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getOrderStatus(orderId, accessScope)",
+    "inp": "orderId: Integer, accessScope: Object",
+    "out": "Dictionary / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "verifyAccessScope(orderId, scope)",
+    "inp": "orderId: Integer, scope: Object",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "refreshStatus(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Dictionary",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_PreparationController": {
+  "attrs": [
+   {
+    "name": "validTransitions",
+    "type": "Dictionary",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getOrder(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_Order",
+    "acc": "public"
+   },
+   {
+    "sig": "verifyPreparable(order)",
+    "inp": "order: M_Order",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "startPreparing(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "markReady(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_AssignmentService": {
+  "attrs": [
+   {
+    "name": "assignmentPolicy",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "assignWaiter(orderId)",
+    "inp": "orderId: Integer",
+    "out": "M_StaffAccount / None",
+    "acc": "public"
+   },
+   {
+    "sig": "findEligibleWaiters()",
+    "inp": "None",
+    "out": "List<M_StaffAccount>",
+    "acc": "private"
+   },
+   {
+    "sig": "retryWhenAvailable()",
+    "inp": "None",
+    "out": "Integer",
+    "acc": "public"
+   },
+   {
+    "sig": "reassignOpenTasks(waiterId)",
+    "inp": "waiterId: Integer",
+    "out": "Integer",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_ServiceController": {
+  "attrs": [
+   {
+    "name": "activeTasks",
+    "type": "List",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "confirmServed(orderId, waiterId)",
+    "inp": "orderId: Integer, waiterId: Integer",
+    "out": "Boolean / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "verifyAssignedWaiter(order, waiterId)",
+    "inp": "order: M_Order, waiterId: Integer",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "getAssignedTasks(waiterId)",
+    "inp": "waiterId: Integer",
+    "out": "List<M_Order>",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_StaffController": {
+  "attrs": [
+   {
+    "name": "allowedRoles",
+    "type": "List",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "getStaffAccounts()",
+    "inp": "None",
+    "out": "List<M_StaffAccount>",
+    "acc": "public"
+   },
+   {
+    "sig": "checkManagerPermission(session)",
+    "inp": "session: M_Session",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "saveAccount(details, roleId)",
+    "inp": "details: Dictionary, roleId: Integer",
+    "out": "M_StaffAccount / Errors",
+    "acc": "public"
+   },
+   {
+    "sig": "validateRequiredFields()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "hashPassword()",
+    "inp": "None",
+    "out": "String",
+    "acc": "private"
+   }
+  ]
+ },
+ "C_HistoryController": {
+  "attrs": [
+   {
+    "name": "pageSize",
+    "type": "Integer",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "searchHistory(filters)",
+    "inp": "filters: Dictionary",
+    "out": "List / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "validateFilters(filters)",
+    "inp": "filters: Dictionary",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "getRecordDetails(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Dictionary",
+    "acc": "public"
+   },
+   {
+    "sig": "getTodayOrders()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "releaseTable(tableId)",
+    "inp": "tableId: Integer",
+    "out": "Boolean / Error",
+    "acc": "public"
+   }
+  ]
+ },
+ "C_ReportController": {
+  "attrs": [
+   {
+    "name": "chartFormat",
+    "type": "String",
+    "acc": "private"
+   }
+  ],
+  "methods": [
+   {
+    "sig": "generateReport(start, end)",
+    "inp": "start: Date, end: Date",
+    "out": "M_SalesReport / Error",
+    "acc": "public"
+   },
+   {
+    "sig": "validateDateRange(start, end)",
+    "inp": "start: Date, end: Date",
+    "out": "Boolean",
+    "acc": "private"
+   },
+   {
+    "sig": "computeRevenue(payments)",
+    "inp": "payments: List",
+    "out": "Decimal",
+    "acc": "private"
+   },
+   {
+    "sig": "sumItemQuantities(orders)",
+    "inp": "orders: List",
+    "out": "List",
+    "acc": "private"
+   },
+   {
+    "sig": "countOrdersByStatus(orders)",
+    "inp": "orders: List",
+    "out": "Dictionary",
+    "acc": "private"
+   }
+  ]
+ }
+}

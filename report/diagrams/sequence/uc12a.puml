@@ -1,10 +1,11 @@
 @startuml
 !include common_seq.inc
-mainframe sd UC12 Monitor Orders and Transactions (1/2) - live monitoring
+mainframe sd UC12 Monitor Orders and Transactions (1/2) - live monitoring and release table
 actor ":Cashier" as U
 boundary ":HistoryPage" as V
 control ":HistoryController" as C
 entity ":Order" as O
+entity ":TableSession" as T
 U -> V ++ : openOrdersAndTransactions()
 V -> C ++ : getTodayOrders()
 C -> O ++ : findToday()
@@ -24,6 +25,21 @@ loop page open
     V -> U : allowRetry()
   end
 end
+opt Cashier chooses Release table (customer has paid and left)
+  U -> V ++ : releaseTable(tableId)
+  V -> C ++ : releaseTable(tableId)
+  C -> T ++ : findActiveByTable(tableId)
+  return tableSession
+  opt order of the table is not Paid (A5)
+    V -> U : confirmRelease(orderId)
+    U -> V : confirm()
+  end
+  C -> T ++ : releaseLock()
+  return released
+  return released
+  V -> U : showTableReleased(tableId)
+  deactivate V
+end
 deactivate V
-note over U, O : Orders in a final state (Served, Rejected, Cancelled) are no longer re-checked.\nThe Manager performs this use case through inheritance from the Cashier.
+note over U, T : Orders in a final state (Served, Rejected, Cancelled) are no longer re-checked.\nThe Manager performs this use case through inheritance from the Cashier.
 @enduml

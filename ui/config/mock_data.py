@@ -81,9 +81,62 @@ STAFF = [
 # Sales report (UC15) — 7-day range 13/12–19/12
 SALES_DAILY = [("13/12", 3820000), ("14/12", 4510000), ("15/12", 2960000), ("16/12", 3340000),
                ("17/12", 3710000), ("18/12", 5280000), ("19/12", 4130000)]
-TOP_ITEMS = [("Salted Cream Coffee", 212, 9540000), ("Vietnamese Iced Milk Coffee", 198, 6930000),
-             ("Peach Orange Lemongrass Tea", 151, 6795000), ("Matcha Latte", 117, 6435000),
-             ("Coconut Coffee", 96, 4704000)]
+TOP_ITEMS = [("Vietnamese Iced Milk Coffee", 92, 3220000), ("Salted Cream Coffee", 78, 3510000),
+             ("Peach Orange Lemongrass Tea", 64, 2880000), ("Matcha Latte", 52, 2860000),
+             ("Coconut Coffee", 41, 2009000)]
+
+# The current customer's table and cart (screens UC01–UC06)
+CURRENT_TABLE = {"id": 7, "number": "07", "session_id": "TS-20261219-0007"}
+CART = [
+    {"item_id": 102, "name": "Salted Cream Coffee", "unit_price": 45000, "quantity": 2, "note": "Less sugar"},
+    {"item_id": 301, "name": "Mango Passion Smoothie", "unit_price": 52000, "quantity": 1, "note": ""},
+    {"item_id": 401, "name": "Butter Croissant", "unit_price": 32000, "quantity": 1, "note": "Warm it up, please"},
+]
+PAYMENT_WINDOW_MINUTES = 10   # SystemConfig.paymentWindowMinute (deadline T)
+
+# Orders currently in the system (staff screens). status values = OrderStatus enum.
+ORDERS = [
+    {"id": 1052, "table": "07", "status": "Pending", "created": "10:42", "total": 174000, "payment_method": None,
+     "items": [("Salted Cream Coffee", 2, "Less sugar"), ("Mango Passion Smoothie", 1, ""), ("Butter Croissant", 1, "Warm it up, please")]},
+    {"id": 1053, "table": "03", "status": "Pending", "created": "10:44", "total": 90000, "payment_method": None,
+     "items": [("Peach Orange Lemongrass Tea", 2, "")]},
+    {"id": 1054, "table": "12", "status": "Pending", "created": "10:45", "total": 104000, "payment_method": None,
+     "items": [("Matcha Latte", 1, "Oat milk if possible"), ("Tiramisu", 1, "")]},
+    {"id": 1049, "table": "05", "status": "Awaiting Payment", "created": "10:36", "total": 84000, "payment_method": "Cash", "deadline_left": "06:12",
+     "items": [("Vietnamese Iced Milk Coffee", 1, ""), ("Jasmine Milk Tea", 1, "50% sugar")]},
+    {"id": 1050, "table": "09", "status": "Awaiting Payment", "created": "10:38", "total": 145000, "payment_method": "Cash", "deadline_left": "08:47",
+     "items": [("Coconut Coffee", 2, ""), ("Butter Croissant", 1, "")]},
+    {"id": 1051, "table": "02", "status": "Awaiting Payment", "created": "10:40", "total": 55000, "payment_method": "Cash", "deadline_left": "09:30",
+     "items": [("Matcha Latte", 1, "")]},
+    {"id": 1046, "table": "11", "status": "Paid", "created": "10:31", "total": 97000, "payment_method": "E-wallet",
+     "items": [("Salted Cream Coffee", 1, ""), ("Mango Passion Smoothie", 1, "No ice")]},
+    {"id": 1045, "table": "04", "status": "Preparing", "created": "10:28", "total": 132000, "payment_method": "Cash",
+     "items": [("Vietnamese Iced Milk Coffee", 2, ""), ("Tiramisu", 1, "")]},
+    {"id": 1043, "table": "08", "status": "Ready", "created": "10:21", "total": 90000, "payment_method": "Bank card", "waiter": "Khoa",
+     "items": [("Peach Orange Lemongrass Tea", 2, "")]},
+    {"id": 1042, "table": "01", "status": "Ready", "created": "10:19", "total": 77000, "payment_method": "Cash", "waiter": "Lan",
+     "items": [("Coconut Coffee", 1, ""), ("Butter Croissant", 1, "")]},
+    {"id": 1040, "table": "06", "status": "Served", "created": "10:10", "total": 110000, "payment_method": "E-wallet", "waiter": "Lan",
+     "items": [("Matcha Latte", 2, "")]},
+    {"id": 1038, "table": "10", "status": "Rejected", "created": "10:02", "total": 55000, "payment_method": None, "reason": "Avocado out of stock",
+     "items": [("Avocado Smoothie", 1, "")]},
+    {"id": 1036, "table": "03", "status": "Cancelled", "created": "09:55", "total": 45000, "payment_method": "Cash", "reason": "Payment deadline expired",
+     "items": [("Salted Cream Coffee", 1, "")]},
+]
+
+STAFF = [
+    {"id": 1, "username": "manager.hoa", "name": "Nguyen Thi Hoa", "role": "Manager", "is_active": True},
+    {"id": 2, "username": "cashier.minh", "name": "Tran Van Minh", "role": "Cashier", "is_active": True},
+    {"id": 3, "username": "kitchen.tuan", "name": "Le Anh Tuan", "role": "Kitchen", "is_active": True},
+    {"id": 4, "username": "kitchen.mai", "name": "Pham Thu Mai", "role": "Kitchen", "is_active": True},
+    {"id": 5, "username": "waiter.lan", "name": "Vo Ngoc Lan", "role": "Waiter", "is_active": True},
+    {"id": 6, "username": "waiter.khoa", "name": "Dang Minh Khoa", "role": "Waiter", "is_active": True},
+    {"id": 7, "username": "waiter.binh", "name": "Bui Thanh Binh", "role": "Waiter", "is_active": False},
+]
+
+# Sales report (UC15) — 7-day range 13/12–19/12
+SALES_DAILY = [("13/12", 3820000), ("14/12", 4510000), ("15/12", 2960000), ("16/12", 3340000),
+               ("17/12", 3710000), ("18/12", 5280000), ("19/12", 4130000)]
 
 
 def vnd(amount):
@@ -128,4 +181,4 @@ HISTORY_PAST = [
 
 # ---- R3-UI ----
 CONTACT_RETENTION_DAYS = 7      # optional name/phone anonymised 7 days after the order
-TABLE_LOCK_TIMEOUT_MINUTES = 15  # sessionTimeout: lock released after inactivity
+TABLE_LOCK_TIMEOUT_MINUTES = 120  # sessionTimeout: safety net, lock released after 2 h idle; normally the Cashier releases the table (UC12)

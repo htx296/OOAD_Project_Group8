@@ -20,9 +20,9 @@ M -> P : selectAction(Add / Edit)
 P -> M : displayChangeForm()
 M -> P : submitChange(data)
 P -> C ++ : saveChange(data)
-C -> C : validateNameAndPrice()
-alt valid data
-  alt menu item
+alt menu item
+  C -> C : validateItem(data)
+  alt valid item
     C -> G ++ : exists(categoryId)
     return valid / invalid
     alt category exists
@@ -35,16 +35,22 @@ alt valid data
       C --> P : validationErrors
       P -> M : requestCorrection()
     end
-  else category
+  else else (missing name or invalid price, A1)
+    C --> P : validationErrors
+    P -> M : requestCorrection()
+  end
+else category
+  C -> C : validateCategory(data)
+  alt valid category
     C -> G ++ : save(data)
     return saved
     C -> C : invalidateMenuCache()
     C --> P : refreshedMenu
     P -> M : showUpdatedMenu()
+  else else (empty or duplicate name, A1)
+    C --> P : validationErrors
+    P -> M : requestCorrection()
   end
-else else (missing name or invalid price, A1)
-  C --> P : validationErrors
-  P -> M : requestCorrection()
 end
 deactivate C
 deactivate P

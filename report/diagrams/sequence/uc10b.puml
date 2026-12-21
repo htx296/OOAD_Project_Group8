@@ -6,7 +6,6 @@ boundary ":ServiceTaskPage" as P
 control ":ServiceController" as C
 entity ":Order" as O
 entity ":ServiceEvent" as E
-entity ":TableSession" as T
 W -> P ++ : confirmServed(orderId)
 P -> C ++ : confirmServed(orderId, waiterId)
 C -> O ++ : findById(orderId)
@@ -19,19 +18,15 @@ else already Served (A3)
   C --> P : existing Served status
   P -> W : showServedConfirmation()
 else assigned Waiter and order Ready
-  note over C, T : one transaction
+  note over C, O : one transaction
   C -> E ++ : markServed(servedAt)
   return recorded
   C -> O ++ : setStatus(Served)
   return updated
-  opt payment Success
-    C -> T ++ : releaseLock()
-    return released
-  end
   C --> P : true
   P -> W : showServedConfirmation()
 end
 deactivate C
 deactivate P
-note over C, T : Order viewers see the Served status on their next refresh (UC06)
+note over C, O : Order viewers see the Served status on their next refresh (UC06)
 @enduml

@@ -133,3 +133,19 @@ F2 empty paragraph before References removed (no blank page); F3/F20 availabilit
 - F22: Fig 4.1b "polls every 5 s" labels (status page, Kitchen queue, task list), Fig 4.1c label, process-view text (another agent had already changed that sentence).
 - F25: "Table 4.1" caption on the 15->18 mapping table; Fig 4.13 has new "Table in use" state ([locked by another phone]) + return arrow; text in 4.4.3.
 - F27: Fig 4.6 reduced to 4.66x6.85 in; §4.4 intro and Fig 4.6 now share p.121. TOC cached numbers refreshed (12 changed). Total 139 pages (LibreOffice).
+
+## [R5-fix39]
+- M28/M29: /home/user/qr_cafe_ui mock_data.py (TOP_ITEMS: top-5 = 14.48M < 27.75M, units x price = revenue; duplicate TOP_ITEMS removed), views.py/report_body.html/kpi.html (donut + "vs prev." removed); Fig 4.12 re-shot (image34.png); §4.4.2.15 Content cell + 1 sentence (UC12 filter / run report per period).
+- M10+M23: §3.4 intro: conditional-update sentence + private-self-call convention sentence.
+- M12: Fig 3.23 labels (wp1_stm_order.png, source r5/stm_order.py). M15: Fig 3.20a (image19.png, r5/uc13a.puml); C_MenuController table: validateItem(data)/validateCategory(data) replace validateNameAndPrice.
+- M19 UC10 precondition; m38 sentence in §4.3.1; m39 §5.1; M24 sentence after Fig 4.1b text.
+- Not touched: C01, C02, table-lock text.
+
+## [R5-C02]
+- C02: getPaymentInfo(orderId, sessionId) and refreshStatus(orderId, sessionId) (§4.2.3.7, §4.2.3.8; Input cells + description "returns no order data if the order does not belong to the session"); intro sentence under §4.2.3 heading on server-side sessionId from cookie; UC06 step 5 note "Each automatic refresh repeats the session check of step 2." No figures redrawn. Backup: docx_work/backup_before_R5_C02.docx
+
+## [R5-C01] Table lock: 2 h idle timeout, manual "Release table" (UC12), no auto-release on Paid+Served
+- Text: §3.2 table-lock paragraph, UC01 A3, UC10 step/postcondition, process view, M_TableSession (last_activity, endSession, releaseLock, releaseIdleLocks), C_SessionController (lockTimeoutMinutes=120, releaseExpiredLocks→releaseIdleLocks(120)), C_PaymentController pay/confirmCashPayment and C_ServiceController confirmServed (no releaseLock), table_sessions data note, §4.4.2.14.
+- UC12 spec: Usage, steps 9-10 (Release table), A5 (order not Paid → confirm), A6 (already released), postcondition. New: V_HistoryPage.releaseTable/confirmRelease/showTableReleased, C_HistoryController.releaseTable(tableId).
+- Figures redrawn: 3.8 (note), 3.12a, 3.17b, 3.18 (releaseLock opt removed), 3.19a (opt Release table), 4.3b, 4.4b (new methods; C_MenuController box synced to validateItem/validateCategory), 4.10a (UI re-shot). Sources r5/C01/src.
+- UI /home/user/qr_cafe_ui: TABLE_LOCK_TIMEOUT_MINUTES=120; history screen "In use" badge + "Release table" button (confirm modal when unpaid), route staff:release_table.

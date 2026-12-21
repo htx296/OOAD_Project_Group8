@@ -21,6 +21,7 @@ urlpatterns = [
     path("cashier/body/", views.cashier_partial, name="cashier_partial"),
     path("cashier/<int:order_id>/confirm/", views.cashier_confirm, name="cashier_confirm"),
     path("history/", views.history, name="history"),
+    path("history/release/<str:table>/", views.release_table, name="release_table"),
     path("history/<int:order_id>/", views.history_detail, name="history_detail"),
     # Waiter
     path("waiter/tasks/", views.waiter_tasks, name="waiter_tasks"),

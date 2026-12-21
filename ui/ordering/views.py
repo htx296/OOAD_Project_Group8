@@ -65,7 +65,7 @@ def contact(request):
 
 
 def table_in_use(request):
-    """UC01 alternative flow: the table lock is held by the first phone (lock auto-releases after inactivity)."""
+    """UC01 alternative flow: the table lock is held by the first phone (the Cashier releases it after the customer has paid and left; it also expires after 2 hours idle)."""
     return render(request, "customer/table_in_use.html", {"table": md.CURRENT_TABLE})
 
 

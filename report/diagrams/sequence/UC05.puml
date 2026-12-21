@@ -8,7 +8,6 @@ entity ":Order" as O
 entity ":Payment" as P
 entity "cashPayment:Payment" as CPAY
 entity "newPayment:Payment" as NP
-entity ":TableSession" as TS
 
 C -> PP ++ : openPaymentRequest()
 PP -> PC ++ : getPaymentInfo(orderId)
@@ -49,10 +48,6 @@ else non-cash method, payable (now < deadline)
   end
   PC -> O ++ : setStatus(Paid)
   deactivate O
-  opt order already Served
-    PC -> TS ++ : releaseLock()
-    deactivate TS
-  end
   PC --> PP : paymentSuccess
   PP -> C : notifyPaid()
 end

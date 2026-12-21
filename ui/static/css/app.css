@@ -329,3 +329,13 @@ form.htmx-request .btn .lbl-icon { display: none; }
   .table-history tr.hist-row > td.c-table::before { display: inline !important; content: "Table " !important; font-size: .9rem; font-weight: 400; text-transform: none; letter-spacing: 0; color: inherit; }
 }
 .staff-main ~ #toast-region .app-toast .text-truncate, #toast-region .app-toast .text-truncate { white-space: normal; }
+
+/* R5: "Release table" action on Orders & Transactions (UC12) */
+.table-history .c-rel { white-space: nowrap; }
+.table-history .c-rel .btn { position: relative; z-index: 3; min-height: 36px; }
+@media (max-width: 767.98px) {
+  .table-history tbody tr.hist-row { grid-template-areas: "id table status" "time pay total" "rel rel rel"; }
+  .table-history tr.hist-row > td.c-rel { grid-area: rel; display: block; text-align: left !important; }
+  .table-history tr.hist-row > td.c-rel:not(:has(.btn)) { display: none; }
+  .table-history tr.hist-row > td.c-rel .btn { width: 100%; min-height: 44px; margin-top: .5rem; }
+}

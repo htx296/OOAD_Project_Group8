@@ -49,5 +49,5 @@ else invalid or unavailable table (A1)
 end
 deactivate SC
 deactivate W
-note over C, TS : The lock is released when the order is Paid and Served, or after 15 minutes of inactivity.
+note over C, TS : The lock is released manually by the Cashier (Release table, UC12) after the customer has paid and left,\nor automatically after 2 hours without activity.
 @enduml

@@ -225,18 +225,14 @@ def _report_ctx(request):
     ratio = total / base_total
     orders = round(md.REPORT_ORDERS["orders"] * ratio)
     served = round(md.REPORT_ORDERS["served"] * ratio)
-    split = [(n, round(v * ratio)) for n, v in md.PAYMENT_SPLIT]
     top = [(n, round(q * ratio), round(r * ratio)) for n, q, r in md.TOP_ITEMS]
     maxq = max(q for _, q, _ in top) or 1
     return {
         "preset": preset, "from_iso": start.isoformat(), "to_iso": end.isoformat(),
         "range_label": f"{start:%d/%m/%Y} – {end:%d/%m/%Y}",
         "labels": [f"{d:%d/%m}" for d, _ in series], "values": [v for _, v in series],
-        "split_labels": [n for n, _ in split], "split_values": [v for _, v in split],
         "total": total, "orders": orders, "served": served, "aov": round(total / orders / 1000) * 1000 if orders else 0,
         "top_item": top[0][0], "top_sub": f"{top[0][1]} units sold", "top": [{"name": n, "qty": q, "revenue": r, "pct": round(q * 100 / maxq)} for n, q, r in top],
-        "split": [{"name": n, "value": v, "pct": round(v * 100 / total) if total else 0} for n, v in split],
-        "deltas": {"total": 8.4, "orders": 5.1, "served": 4.7, "aov": 3.2},
     }
 
 
