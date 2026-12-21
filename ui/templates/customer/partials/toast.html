@@ -1,8 +1,7 @@
-{# Appended to #toast-region via hx-swap-oob. Context: toast_msg, optional undo_url #}
+{# Appended to #toast-region via hx-swap-oob. Context: toast_msg #}
 <div hx-swap-oob="beforeend:#toast-region">
-  <div class="app-toast" {% if undo_url %}data-ttl="6000"{% endif %}>
+  <div class="app-toast">
     <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
     <span class="flex-grow-1 min-w-0 text-truncate">{{ toast_msg }}</span>
-    {% if undo_url %}<button type="button" class="btn btn-sm btn-link text-white fw-semibold text-decoration-underline p-0" hx-post="{{ undo_url }}" hx-target="#cart-body" hx-swap="outerHTML">Undo</button>{% endif %}
   </div>
 </div>

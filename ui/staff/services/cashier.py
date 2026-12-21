@@ -1,10 +1,13 @@
 """Cashier rules: cash payments (UC11)."""
+from datetime import datetime, time, timedelta
+
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
 from ordering.models import Order, OrderStatus, Payment, PaymentMethod, PaymentStatus
+from ordering.services import expire_unpaid_orders
 from staff.models import StaffAccount
 from staff.services.common import ZERO_AMOUNT, _serialize_order_for_staff
 
@@ -19,27 +22,7 @@ def _cash_match(order_dict: dict, q: str) -> bool:
 
 
 def get_cashier_context(q: str = "") -> dict:
-    # Lazily expire overdue awaiting-payment orders before building the cashier board.
-    # TODO Phase 2 (BL-01): bổ sung APScheduler quét nền.
-    now = timezone.now()
-    overdue_ids = list(
-        Order.objects.filter(
-            status=OrderStatus.AWAITING_PAYMENT,
-            payment_deadline__isnull=False,
-            payment_deadline__lte=now,
-        ).values_list("order_id", flat=True)
-    )
-    if overdue_ids:
-        with transaction.atomic():
-            Order.objects.filter(
-                order_id__in=overdue_ids,
-                status=OrderStatus.AWAITING_PAYMENT,
-                payment_deadline__lte=now,
-            ).update(status=OrderStatus.CANCELLED)
-            Payment.objects.filter(
-                order_id__in=overdue_ids,
-                status=PaymentStatus.PENDING,
-            ).update(status=PaymentStatus.CANCELLED)
+    expire_unpaid_orders()   # so the list never shows an order that can no longer be paid
 
     qs = (
         Order.objects.select_related("table", "service_event__waiter", "payment")
@@ -50,22 +33,24 @@ def get_cashier_context(q: str = "") -> dict:
     all_cash = [_serialize_order_for_staff(order) for order in qs]
     q_clean = (q or "").strip()
 
+    # Start of today and of tomorrow, calculated here: MySQL needs extra setup for __date.
     today = timezone.localdate()
+    start = timezone.make_aware(datetime.combine(today, time.min))
+    end = timezone.make_aware(datetime.combine(today + timedelta(days=1), time.min))
     today_cash = Payment.objects.filter(
         method=PaymentMethod.CASH,
         status=PaymentStatus.SUCCESS,
-        paid_at__date=today,
+        paid_at__gte=start,
+        paid_at__lt=end,
     )
     collected = today_cash.aggregate(total=Sum("amount"))["total"] or ZERO_AMOUNT
 
     return {
         "q": q_clean,
         "cash_orders": [o for o in all_cash if _cash_match(o, q_clean)],
-        "other_orders": [],
         "kpi_awaiting": len(all_cash),
         "kpi_confirmed": today_cash.count(),
         "kpi_collected": collected,
-        "demo_qs": "",
     }
 
 

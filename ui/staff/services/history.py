@@ -1,95 +1,179 @@
 """Order history and Release table (UC12)."""
-from datetime import timedelta
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
 
 from django.conf import settings
-from django.core.exceptions import ObjectDoesNotExist
+from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import CharField, OuterRef, Subquery
+from django.db.models.functions import Cast
 from django.utils import timezone
 
 from ordering.models import Order, OrderStatus, PaymentMethod, PaymentStatus, Table, TableSession, TableStatus
 from staff.services.common import _serialize_order_for_staff
 
 
-_PAID_STATUSES = {
-    OrderStatus.PAID,
-    OrderStatus.PREPARING,
-    OrderStatus.READY,
-    OrderStatus.SERVED,
-}
+FILTER_FIELDS = ("date_from", "date_to", "q", "table", "status", "method")
+_METHODS = {label: value for value, label in PaymentMethod.choices}
+_UNPAID = (OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT)
 
 
-_HISTORY_METHOD_MAP = {
-    "Cash": PaymentMethod.CASH,
-    "E-wallet": PaymentMethod.EWALLET,
-    "Bank card": PaymentMethod.BANK_CARD,
-}
-
-
-def get_today_history_orders(q: str = "", status: str = "", method: str = "") -> list[dict]:
-    """Minimal DB-backed order list for today with table lock status (MVP-12).
-
-    TODO Phase 2 (BL-08): bộ lọc khoảng ngày nâng cao toàn bộ lịch sử & history_detail DB.
-    """
-    now = timezone.now()
-    today = timezone.localdate()
-    cutoff = now - timedelta(minutes=settings.TABLE_LOCK_TIMEOUT_MINUTES)
-
-    locked_table_ids = set(
-        TableSession.objects.filter(
-            is_active=True,
-            last_activity__gt=cutoff,
-        ).values_list("table_id", flat=True)
-    )
-
-    qs = (
-        Order.objects.select_related("table", "payment", "service_event__waiter")
-        .prefetch_related("items")
-        .filter(created_at__date=today)
-        .order_by("-created_at", "-order_id")
-    )
-    if status:
-        qs = qs.filter(status=status)
-    db_method = _HISTORY_METHOD_MAP.get(method)
-    if db_method:
-        qs = qs.filter(payment__method=db_method)
-
-    q_clean = (q or "").strip().lstrip("#")
-    rows = []
-    marked_tables: set[int] = set()
-    for order in qs:
-        if q_clean and q_clean not in str(order.order_id):
-            continue
-        payment_method = ""
+def _parse_dates(filters, errors):
+    dates = {}
+    for field, label in (("date_from", "From"), ("date_to", "To")):
+        value = filters[field]
         try:
-            if order.payment:
-                payment_method = order.payment.get_method_display()
-        except ObjectDoesNotExist:
-            pass
-        is_locked = False
-        if order.table_id in locked_table_ids and order.table_id not in marked_tables:
-            is_locked = True
-            marked_tables.add(order.table_id)
-        data = _serialize_order_for_staff(order)
-        data.update(
-            {
-                "when": data["created"],
-                "payment_method": payment_method,
-                "table_locked": is_locked,
-                "unpaid": order.status not in _PAID_STATUSES,
-            }
-        )
-        rows.append(data)
-    return rows
+            day = date.fromisoformat(value)
+            if day.isoformat() != value or not 2000 <= day.year <= 2100:
+                raise ValueError
+            dates[field] = day
+        except ValueError:
+            errors[field] = f"Enter a valid {label} date in YYYY-MM-DD format."
+    if len(dates) == 2 and dates["date_from"] > dates["date_to"]:
+        errors["range"] = "The From date must be on or before the To date."
+    return dates
 
 
-def release_table_lock(table_id: int) -> tuple[bool, int]:
-    """Close all active sessions for a table and mark it Available atomically."""
+def _date_range(orders, first, last):
+    """Orders created from the start of the first day to the end of the last day, in local time."""
+    # Compare timestamps directly so MySQL does not need time zone tables.
+    start = timezone.make_aware(datetime.combine(first, time.min))
+    end = timezone.make_aware(datetime.combine(last + timedelta(days=1), time.min))
+    return orders.filter(created_at__gte=start, created_at__lt=end)
+
+
+def _filter_orders(orders, filters, status, method):
+    q = filters["q"].strip().lstrip("#")
+    if q:
+        orders = orders.alias(order_number=Cast("order_id", CharField())).filter(order_number__contains=q)
+    table = filters["table"].strip()
+    if table.lower().startswith("table "):
+        table = table[6:].strip()
+    if table:
+        if table.isascii() and table.isdecimal():
+            number = table.lstrip("0") or "0"
+            orders = orders.filter(table__table_number__regex=rf"^0*{number}$")
+        else:
+            orders = orders.filter(table__table_number__iexact=table)
+    if status:
+        orders = orders.filter(status=status)
+    if method:
+        orders = orders.filter(payment__method=method)
+    return orders
+
+
+def _locked_visits(now):
+    cutoff = now - timedelta(minutes=settings.TABLE_LOCK_TIMEOUT_MINUTES)
+    return TableSession.objects.filter(is_active=True, last_activity__gt=cutoff)
+
+
+def _visit_mark(visit):
+    """Says which visit a button belongs to. The visit's id is the customer's cookie, so never show that."""
+    return visit.started_at.isoformat()
+
+
+def _unpaid_orders(visit_ids):
+    return (
+        Order.objects.filter(table_session_id__in=visit_ids, status__in=_UNPAID)
+        .order_by("order_id")
+        .values_list("table_session_id", "order_id")
+    )
+
+
+def _lock_warnings(page, now):
+    candidates = {order.table_id for order in page if getattr(order, "newest_today_id", None) == order.pk}
+    if not candidates:
+        return {}
+    visits = {visit.pk: visit for visit in _locked_visits(now).filter(table_id__in=candidates)}
+    warnings = {visit.table_id: {"visit": _visit_mark(visit), "unpaid_ids": []} for visit in visits.values()}
+    for visit_id, order_id in _unpaid_orders(visits):
+        warnings[visits[visit_id].table_id]["unpaid_ids"].append(order_id)
+    return warnings
+
+
+def get_history_orders(params) -> dict:
+    """Validate the filters and return one page of matching orders."""
+    now = timezone.now()
+    today = timezone.localdate(now)
+    today_iso = today.isoformat()
+    filters = {field: params.get(field, "") for field in FILTER_FIELDS}
+    filters["date_from"] = filters["date_from"] or today_iso
+    filters["date_to"] = filters["date_to"] or today_iso
+    errors = {}
+    dates = _parse_dates(filters, errors)
+    status = filters["status"].strip()
+    method_input = filters["method"].strip()
+    method = _METHODS.get(method_input, method_input)
+    if status and status not in OrderStatus.values:
+        errors["status"] = "Choose a valid order status."
+    if method and method not in PaymentMethod.values:
+        errors["method"] = "Choose a valid payment method."
+
+    context = {
+        "f": filters,
+        "today_iso": today_iso,
+        "statuses": OrderStatus.values,
+        "methods": _METHODS,
+        "errors": errors,
+        "filtered": any(params.get(field) for field in FILTER_FIELDS),
+        "orders": [],
+        "total_rows": 0,
+        "refresh": False,
+    }
+    if errors:
+        return context
+
+    first, last = dates["date_from"], dates["date_to"]
+    refresh = first <= today <= last
+    orders = _date_range(Order.objects.order_by("-created_at", "-order_id"), first, last)
+    orders = _filter_orders(orders, filters, status, method)
+    if refresh:
+        # Find the newest match across pages so a table has only one release button.
+        newest_today = _date_range(orders.filter(table_id=OuterRef("table_id")), today, today)
+        orders = orders.annotate(newest_today_id=Subquery(newest_today.values("pk")[:1]))
+    page = Paginator(orders.select_related("table", "payment"), 50).get_page(params.get("page", 1))
+    warnings = _lock_warnings(page, now)
+    for order in page:
+        created = timezone.localtime(order.created_at)
+        payment = getattr(order, "payment", None)
+        locked = order.table_id in warnings and order.newest_today_id == order.pk
+        context["orders"].append({
+            "id": order.pk,
+            "table": order.table.table_number,
+            "table_id": order.table_id,
+            "status": order.status,
+            "payment_method": payment.get_method_display() if payment else "",
+            "total": order.total_amount,
+            "when": created.strftime("%H:%M" if created.date() == today else "%d/%m %H:%M"),
+            "table_locked": locked,
+            "unpaid_ids": warnings[order.table_id]["unpaid_ids"] if locked else [],
+            "visit": warnings[order.table_id]["visit"] if locked else "",
+        })
+    context.update(page_obj=page, total_rows=page.paginator.count, refresh=refresh)
+    return context
+
+
+def release_table_lock(table_id: int, *, visit: str = "", confirmed: str = "") -> dict | None:
+    """Release the table, or say why the Cashier must confirm first.
+
+    visit and confirmed come from the button: which visit it showed, and which unpaid orders it named ("12,13").
+    """
     with transaction.atomic():
-        table = Table.objects.select_for_update().filter(table_id=table_id).first()
+        # Scanning and submitting lock this row first too, so nothing changes while we check.
+        table = Table.objects.select_for_update().filter(pk=table_id).first()
         if not table:
-            return False, 0
+            return None
         now = timezone.now()
-        closed = TableSession.objects.filter(table=table, is_active=True).update(
+        current = list(_locked_visits(now).filter(table=table))
+        result = {"table_number": table.table_number, "released": False}
+        if current:
+            unpaid_ids = [order_id for _, order_id in _unpaid_orders([v.pk for v in current])]
+            new_visit = bool(visit) and visit != _visit_mark(current[0])
+            not_named = {str(order_id) for order_id in unpaid_ids} - set(confirmed.split(","))
+            if new_visit or not_named:
+                return {**result, "visit": _visit_mark(current[0]), "new_visit": new_visit, "unpaid_ids": unpaid_ids}
+
+        TableSession.objects.filter(table=table, is_active=True).update(
             is_active=False,
             locked_by=None,
             ended_at=now,
@@ -97,25 +181,24 @@ def release_table_lock(table_id: int) -> tuple[bool, int]:
         if table.status != TableStatus.INACTIVE:
             table.status = TableStatus.AVAILABLE
             table.save(update_fields=["status"])
-        return True, closed
+        return {**result, "released": True}
 
 
 def _fmt_hhmm(dt) -> str:
-    return timezone.localtime(dt).strftime("%H:%M") if dt else ""
+    return timezone.localtime(dt).strftime("%H:%M")
 
 
-def get_order_detail(order_id: int) -> dict | None:
-    """Return DB-backed order detail, payment record, and timestamped timeline."""
-    order = (
-        Order.objects.select_related("table", "payment__confirmed_by_staff", "service_event__waiter")
-        .prefetch_related("items")
-        .filter(order_id=order_id)
-        .first()
-    )
+def get_order_detail(order_id: int, *, include_contact: bool = False) -> dict | None:
+    """Return the order detail, payment record, and timestamped timeline."""
+    orders = Order.objects.select_related("table", "payment__confirmed_by_staff", "service_event__waiter")
+    if include_contact:
+        orders = orders.select_related("table_session")
+    order = orders.prefetch_related("items").filter(pk=order_id).first()
     if not order:
         return None
 
     data = _serialize_order_for_staff(order)
+    data["date"] = timezone.localdate(order.created_at)
     data["reason"] = order.rejection_reason or ""
     if order.status == OrderStatus.CANCELLED and not data["reason"]:
         data["reason"] = "Payment deadline expired"
@@ -131,57 +214,47 @@ def get_order_detail(order_id: int) -> dict | None:
         for li in order.items.all()
     ]
 
-    payment_obj = None
-    try:
-        payment_obj = order.payment
-    except ObjectDoesNotExist:
-        pass
-
+    payment_obj = getattr(order, "payment", None)
+    payment = {"method": "—", "amount": order.total_amount, "status": "Not paid", "ref": "—"}
     if payment_obj:
-        if payment_obj.status == PaymentStatus.SUCCESS:
-            ref = payment_obj.transaction_ref or (
-                f"Cashier: {payment_obj.confirmed_by_staff.full_name}"
-                if payment_obj.confirmed_by_staff_id
-                else "Cashier counter"
-            )
-            pay_status = "Paid"
-        elif payment_obj.status == PaymentStatus.CANCELLED:
-            ref = payment_obj.transaction_ref or "—"
-            pay_status = "Cancelled / expired"
-        else:
-            ref = payment_obj.transaction_ref or "Awaiting cashier counter"
-            pay_status = "Pending"
-        payment = {
-            "method": payment_obj.get_method_display(),
-            "amount": payment_obj.amount,
-            "status": pay_status,
-            "ref": ref,
-        }
-    else:
-        payment = {
-            "method": "—",
-            "amount": order.total_amount,
-            "status": "Cancelled / expired" if order.status == OrderStatus.CANCELLED else "Not paid",
-            "ref": "—",
-        }
-
-    timeline = [{"status": OrderStatus.PENDING, "note": "Order submitted by customer", "time": _fmt_hhmm(order.created_at)}]
-    if order.confirmed_at:
-        timeline.append({"status": OrderStatus.AWAITING_PAYMENT, "note": "Confirmed by Kitchen", "time": _fmt_hhmm(order.confirmed_at)})
-    if order.status == OrderStatus.REJECTED:
-        timeline.append({"status": OrderStatus.REJECTED, "note": f"Rejected by Kitchen — {data['reason']}", "time": ""})
+        paid = payment_obj.status == PaymentStatus.SUCCESS
+        payment.update(
+            method=payment_obj.get_method_display(),
+            amount=payment_obj.amount,
+            status="Paid" if paid else payment_obj.status,
+            ref=payment_obj.transaction_ref or "—",
+        )
+        if paid and payment_obj.method == PaymentMethod.CASH and payment_obj.confirmed_by_staff:
+            payment["confirmed_by"] = payment_obj.confirmed_by_staff.full_name
     elif order.status == OrderStatus.CANCELLED:
-        timeline.append({"status": OrderStatus.CANCELLED, "note": f"System — {data['reason']}", "time": ""})
-    else:
-        if payment_obj and payment_obj.status == PaymentStatus.SUCCESS and payment_obj.paid_at:
-            timeline.append({"status": OrderStatus.PAID, "note": f"Payment received ({payment['method']})", "time": _fmt_hhmm(payment_obj.paid_at)})
-        if order.preparing_at:
-            timeline.append({"status": OrderStatus.PREPARING, "note": "Kitchen started preparing", "time": _fmt_hhmm(order.preparing_at)})
-        if order.ready_at:
-            waiter_label = data["waiter"] if data["waiter"] != "Unassigned" else "unassigned waiter"
-            timeline.append({"status": OrderStatus.READY, "note": f"Ready — assigned to {waiter_label}", "time": _fmt_hhmm(order.ready_at)})
-        if order.served_at:
-            waiter_label = data["waiter"] if data["waiter"] != "Unassigned" else "waiter"
-            timeline.append({"status": OrderStatus.SERVED, "note": f"Served by {waiter_label}", "time": _fmt_hhmm(order.served_at)})
+        payment["status"] = "Cancelled"
 
-    return {"o": data, "lines": lines, "payment": payment, "timeline": timeline}
+    waiter = data["waiter"]
+    ready_note = "Ready for service" if waiter == "Unassigned" else f"Ready — assigned to {waiter}"
+    served_note = "Served by waiter" if waiter == "Unassigned" else f"Served by {waiter}"
+    events = [
+        (order.created_at, OrderStatus.PENDING, "Order submitted by customer"),
+        (order.confirmed_at, OrderStatus.AWAITING_PAYMENT, "Confirmed by Kitchen"),
+        (payment_obj.paid_at if payment_obj else None, OrderStatus.PAID, f"Payment received ({payment['method']})"),
+        (order.preparing_at, OrderStatus.PREPARING, "Kitchen started preparing"),
+        (order.ready_at, OrderStatus.READY, ready_note),
+        (order.served_at, OrderStatus.SERVED, served_note),
+    ]
+    timeline = [
+        {"status": status, "note": note, "time": _fmt_hhmm(dt)}
+        for dt, status, note in events
+        if dt is not None
+    ]
+    # The database does not store when an order was rejected or cancelled.
+    if order.status == OrderStatus.REJECTED:
+        timeline.append({"status": order.status, "note": f"Rejected by Kitchen: {data['reason']}", "time": ""})
+    elif order.status == OrderStatus.CANCELLED:
+        timeline.append({"status": order.status, "note": f"Cancelled: {data['reason']}", "time": ""})
+
+    detail = {"o": data, "lines": lines, "payment": payment, "timeline": timeline}
+    if include_contact:
+        detail.update(
+            contact_name=order.table_session.contact_name,
+            contact_phone=order.table_session.contact_phone,
+        )
+    return detail

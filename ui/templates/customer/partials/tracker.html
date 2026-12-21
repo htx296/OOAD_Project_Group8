@@ -1,25 +1,27 @@
 {% load cafe %}
-<div id="tracker"{% if not is_terminal %} hx-get="{% url 'ordering:status_tracker' order_id %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
-  {% if rejected %}
+{# One order. Context: t (see _tracker in ordering/views.py); refresh = this is an automatic refresh, so update the badge too. #}
+{% if refresh %}<span id="status-{{ t.order.id }}" hx-swap-oob="true" class="badge status {{ t.order.status|status_class }}">{{ t.order.status }}</span>{% endif %}
+<div id="tracker-{{ t.order.id }}"{% if not t.is_terminal %} hx-get="{% url 'ordering:status_tracker' t.order.id %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  {% if t.rejected %}
   <div class="alert alert-danger d-flex gap-2 mb-0" role="alert">
     <i class="bi bi-x-octagon-fill fs-4" aria-hidden="true"></i>
-    <div><div class="fw-bold">Order rejected by kitchen</div><div>Reason: {{ reason|default:"No reason provided" }}</div>
+    <div><div class="fw-bold">Order rejected by kitchen</div><div>Reason: {{ t.reason|default:"No reason provided" }}</div>
       <div class="small mt-1">You have not been charged. Please choose another item and order again.</div></div>
   </div>
-  {% elif cancelled %}
+  {% elif t.cancelled %}
   <div class="alert alert-secondary d-flex gap-2 mb-0" role="alert">
     <i class="bi bi-alarm-fill fs-4" aria-hidden="true"></i>
     <div><div class="fw-bold">Order cancelled — payment expired</div>
       <div class="small mt-1">This order was not paid in time, so it was cancelled and you have not been charged. Please place a new order.</div></div>
   </div>
   {% else %}
-  {% if can_pay %}
+  {% if t.can_pay %}
   <div class="alert alert-warning d-flex flex-column gap-2 mb-3" role="status">
     <div class="d-flex gap-2 align-items-start">
       <i class="bi bi-wallet2 fs-5" aria-hidden="true"></i>
       <div class="small">
-        {% if cash_pending %}
-        <div class="fw-bold">Please pay {{ order.total|vnd }} in cash at the counter.</div>
+        {% if t.cash_pending %}
+        <div class="fw-bold">Please pay {{ t.order.total|vnd }} in cash at the counter.</div>
         <div>The cashier will confirm your payment shortly.</div>
         {% else %}
         <div class="fw-bold">Confirmed by kitchen — ready for payment.</div>
@@ -27,25 +29,26 @@
         {% endif %}
       </div>
     </div>
-    <a href="{% url 'ordering:payment' order_id %}" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold d-flex align-items-center justify-content-center gap-2">
+    <a href="{% url 'ordering:payment' t.order.id %}" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold d-flex align-items-center justify-content-center gap-2">
       <i class="bi bi-credit-card" aria-hidden="true"></i>
-      {% if cash_pending %}Change Payment Method / View Counter Info{% else %}Pay Now ({{ order.total|vnd }}){% endif %}
+      {% if t.cash_pending %}Change Payment Method / View Counter Info{% else %}Pay Now ({{ t.order.total|vnd }}){% endif %}
     </a>
   </div>
   {% endif %}
   <ol class="tracker mb-2">
-    {% for s in steps %}
+    {% for s in t.steps %}
     <li class="{{ s.state }}" {% if s.state == "current" %}aria-current="step"{% endif %}>
       <span class="dot" aria-hidden="true">{% if s.state == "done" %}<i class="bi bi-check-lg"></i>{% elif s.state == "current" %}<i class="bi bi-three-dots"></i>{% endif %}</span>
       <div class="d-flex justify-content-between align-items-start gap-2">
         <div class="lh-sm min-w-0"><div class="{% if s.state == 'todo' %}text-body-secondary{% else %}fw-semibold{% endif %}">{{ s.name }}</div>
           <div class="small text-body-secondary">{% if s.state != "todo" %}{{ s.hint }}{% endif %}</div></div>
-        <span class="small text-body-secondary tnum flex-shrink-0">{% if s.state == "current" %}<span class="badge status {{ order.status|status_class }}">In progress</span>{% else %}{{ s.time }}{% endif %}</span>
+        <span class="small text-body-secondary tnum flex-shrink-0">{% if s.state == "current" %}<span class="badge status {{ t.order.status|status_class }}">In progress</span>{% else %}{{ s.time }}{% endif %}</span>
       </div>
     </li>
     {% endfor %}
   </ol>
-  {% if not is_terminal %}
+  {% if t.payment_method %}<div class="small text-body-secondary mb-2"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>{% if t.cash_pending %}Selected {{ t.payment_method }} — pay at counter{% else %}Paid by {{ t.payment_method }}{% endif %}</div>{% endif %}
+  {% if not t.is_terminal %}
   <div class="small text-body-secondary d-flex align-items-center gap-2"><i class="bi bi-broadcast" aria-hidden="true"></i>Live — updates every 5&nbsp;seconds<span class="spinner-border spinner-border-sm htmx-indicator" role="status" aria-label="Refreshing…"></span></div>
   {% endif %}
   {% endif %}

@@ -123,7 +123,7 @@ class EndToEndFlowTests(TestCase):
     def test_full_cash_flow_end_to_end_and_release_table(self):
         # Customer A scans QR -> locked Occupied
         scan_url = reverse("ordering:scan", args=[self.table_1.table_token])
-        self.assertRedirects(self.customer_a.get(scan_url), reverse("ordering:menu"), fetch_redirect_response=False)
+        self.assertRedirects(self.customer_a.get(scan_url), reverse("ordering:contact"), fetch_redirect_response=False)
         self.table_1.refresh_from_db()
         self.assertEqual(self.table_1.status, TableStatus.OCCUPIED)
 
@@ -188,7 +188,7 @@ class EndToEndFlowTests(TestCase):
 
         # Tracker stops polling on terminal Served state
         tr = self.customer_a.get(reverse("ordering:status_tracker", args=[order.order_id]))
-        self.assertTrue(tr.context["is_terminal"])
+        self.assertTrue(tr.context["t"]["is_terminal"])
         self.assertNotContains(tr, 'hx-trigger="every 5s"')
 
         # Cashier releases table -> Customer B can now scan QR and enter menu
@@ -204,7 +204,7 @@ class EndToEndFlowTests(TestCase):
         )
         self.assertRedirects(
             self.customer_b.get(scan_url),
-            reverse("ordering:menu"),
+            reverse("ordering:contact"),
             fetch_redirect_response=False,
         )
 
@@ -263,8 +263,8 @@ class EndToEndFlowTests(TestCase):
             payment_deadline=timezone.now() - timedelta(minutes=1)
         )
         tr = self.customer_a.get(reverse("ordering:status_tracker", args=[order.order_id]))
-        self.assertTrue(tr.context["cancelled"])
-        self.assertTrue(tr.context["is_terminal"])
+        self.assertTrue(tr.context["t"]["cancelled"])
+        self.assertTrue(tr.context["t"]["is_terminal"])
         self.assertNotContains(tr, 'hx-trigger="every 5s"')
         order.refresh_from_db()
         payment = Payment.objects.get(order=order)
