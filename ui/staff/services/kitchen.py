@@ -9,6 +9,8 @@ from ordering.models import Order, OrderStatus, ServiceEvent
 from staff.services.common import _serialize_order_for_staff
 from staff.services.waiter import assign_waiter_if_unassigned
 
+MAX_REASON_LENGTH = 255  # same limit as Order.rejection_reason (a team decision)
+
 
 def get_pending_orders() -> list[dict]:
     qs = (
@@ -34,6 +36,27 @@ def confirm_order(order_id: int) -> tuple[bool, str]:
     if updated == 0:
         return False, f"Order #{order_id} was already processed."
     return True, f"Order #{order_id} confirmed — customer can now pay."
+
+
+def reject_order(order_id: int, reason: str) -> tuple[bool, str]:
+    reason = (reason or "").strip()  # "   " counts as empty
+    if not reason:
+        return False, "Enter a reason before rejecting — the customer sees it on their order status page."
+    if len(reason) > MAX_REASON_LENGTH:
+        return False, f"The reason is too long ({len(reason)} characters). Maximum is {MAX_REASON_LENGTH}."
+    # One conditional UPDATE: it only matches while the order is still Pending, so if
+    # another Kitchen user confirmed/rejected it a moment ago, 0 rows change.
+    # (confirmed_at is not set: the history screen would then show "Confirmed by Kitchen".)
+    updated = Order.objects.filter(
+        order_id=order_id,
+        status=OrderStatus.PENDING,
+    ).update(
+        status=OrderStatus.REJECTED,
+        rejection_reason=reason,
+    )
+    if updated == 0:
+        return False, f"Order #{order_id} was already processed."
+    return True, f"Order #{order_id} rejected — the customer can see the reason."
 
 
 def get_prep_board() -> dict:
