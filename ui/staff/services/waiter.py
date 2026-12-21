@@ -8,22 +8,31 @@ from staff.models import RoleName, StaffAccount
 from staff.services.common import _serialize_order_for_staff
 
 
-def assign_waiter_if_unassigned(order_id: int) -> StaffAccount | None:
+def _on_duty_waiters():
+    """Active Waiters with at least one valid, not expired session (= signed in somewhere)."""
+    # One filter() call: both session conditions must hold for the SAME session row.
+    return StaffAccount.objects.filter(
+        role__role_name=RoleName.WAITER,
+        is_active=True,
+        sessions__is_valid=True,
+        sessions__expires_at__gt=timezone.now(),
+    )
+
+
+def assign_waiter_if_unassigned(order_id: int, exclude_staff_id: int | None = None) -> StaffAccount | None:
     """Assign an unassigned ServiceEvent to the on-duty Waiter with the fewest open tasks.
 
     ServiceEvent has no status column in the report ERD:
     - Unassigned: waiter IS NULL
     - Assigned: waiter IS NOT NULL AND served_at IS NULL
     - Served: served_at IS NOT NULL
+
+    exclude_staff_id: never pick this person (used for a Waiter who is just leaving).
     """
     now = timezone.now()
     chosen = (
-        StaffAccount.objects.filter(
-            role__role_name=RoleName.WAITER,
-            is_active=True,
-            sessions__is_valid=True,
-            sessions__expires_at__gt=now,
-        )
+        _on_duty_waiters()
+        .exclude(staff_id=exclude_staff_id)  # exclude(staff_id=None) removes nobody
         .distinct()
         .annotate(
             open_tasks=Count(
@@ -37,6 +46,7 @@ def assign_waiter_if_unassigned(order_id: int) -> StaffAccount | None:
     )
     if not chosen:
         return None
+    # Conditional UPDATE: it only succeeds while nobody else took the task first (race-safe).
     updated = ServiceEvent.objects.filter(
         order_id=order_id,
         waiter__isnull=True,
@@ -46,17 +56,22 @@ def assign_waiter_if_unassigned(order_id: int) -> StaffAccount | None:
 
 
 def get_waiter_tasks(waiter: StaffAccount) -> dict:
+    """Ready orders of this Waiter, plus Ready orders that have no Waiter yet (marked "unassigned")."""
     qs = (
         Order.objects.select_related("table", "service_event__waiter")
         .prefetch_related("items")
-        .filter(
-            status=OrderStatus.READY,
-            service_event__waiter=waiter,
-            service_event__served_at__isnull=True,
-        )
+        .filter(status=OrderStatus.READY, service_event__served_at__isnull=True)
+        # waiter__isnull=True is also true when the order has no ServiceEvent row at all (LEFT JOIN).
+        .filter(Q(service_event__waiter=waiter) | Q(service_event__waiter__isnull=True))
         .order_by("ready_at", "order_id")
     )
-    tasks = [_serialize_order_for_staff(order) for order in qs]
+    tasks = []
+    for order in qs:
+        task = _serialize_order_for_staff(order)
+        # Without a ServiceEvent row Django raises an error that getattr(..., None) turns into None.
+        event = getattr(order, "service_event", None)
+        task["unassigned"] = event is None or event.waiter_id is None
+        tasks.append(task)
     served_today = ServiceEvent.objects.filter(
         waiter=waiter,
         served_at__date=timezone.localdate(),
@@ -91,6 +106,23 @@ def confirm_served(order_id: int, waiter: StaffAccount) -> tuple[bool, str]:
     return True, f"Order #{order_id} (Table {ev.order.table.table_number}) marked as served."
 
 
+def _take_back_open_tasks(staff_id: int) -> list[int]:
+    """Set this person's open tasks back to Unassigned. Return the order ids that were taken back."""
+    with transaction.atomic():
+        # Lock the rows first. confirm_served locks the same row, so a Waiter pressing
+        # "Confirm Served" at this moment is either done before us (task is not open any more)
+        # or waits until we finish (then it is refused).
+        order_ids = list(
+            ServiceEvent.objects.select_for_update()
+            .filter(waiter_id=staff_id, served_at__isnull=True)
+            .values_list("order_id", flat=True)
+        )
+        ServiceEvent.objects.filter(
+            order_id__in=order_ids, waiter_id=staff_id, served_at__isnull=True
+        ).update(waiter=None, assigned_at=None)
+    return order_ids
+
+
 def reassign_open_tasks(staff_id: int) -> int:
     """UC10: a Waiter is leaving. Return how many of their open tasks were taken back.
 
@@ -99,8 +131,14 @@ def reassign_open_tasks(staff_id: int) -> int:
     Waiter to Cashier the person still has tasks. Do nothing while they are still signed in as an
     active Waiter on another device.
     """
-    # TODO Person 1: set waiter and assigned_at back to None, then try assign_waiter_if_unassigned.
-    return 0
+    if _on_duty_waiters().filter(staff_id=staff_id).exists():
+        return 0  # still signed in on another device: keep the tasks
+    order_ids = _take_back_open_tasks(staff_id)
+    for order_id in order_ids:
+        # exclude_staff_id: the leaving person can never get the task straight back,
+        # even if their session still looked valid at this moment.
+        assign_waiter_if_unassigned(order_id, exclude_staff_id=staff_id)
+    return len(order_ids)
 
 
 def retry_waiting_orders() -> int:
@@ -109,5 +147,30 @@ def retry_waiting_orders() -> int:
     First take back open tasks of Waiters without a valid session (a session ends after 12 hours
     without a log out). Then try every Ready order that has no Waiter, oldest first.
     """
-    # TODO Person 1
-    return 0
+    # 1. Open tasks whose Waiter is not on duty any more (session expired, deactivated, other role).
+    #    Passing a queryset to __in becomes a SQL subquery, so this is a single query.
+    leaving_ids = (
+        ServiceEvent.objects.filter(waiter__isnull=False, served_at__isnull=True)
+        .exclude(waiter__in=_on_duty_waiters())
+        .values_list("waiter_id", flat=True)
+        .distinct()
+    )
+    for staff_id in list(leaving_ids):
+        _take_back_open_tasks(staff_id)
+
+    # 2. Every Ready order without a Waiter (or without a ServiceEvent row yet), oldest first.
+    waiting_ids = (
+        Order.objects.filter(status=OrderStatus.READY)
+        .filter(
+            Q(service_event__isnull=True)
+            | Q(service_event__waiter__isnull=True, service_event__served_at__isnull=True)
+        )
+        .order_by("ready_at", "order_id")
+        .values_list("order_id", flat=True)
+    )
+    assigned = 0
+    for order_id in list(waiting_ids):
+        ServiceEvent.objects.get_or_create(order_id=order_id)  # the UPDATE in assign needs the row
+        if assign_waiter_if_unassigned(order_id):
+            assigned += 1
+    return assigned
