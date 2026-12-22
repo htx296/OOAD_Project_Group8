@@ -182,3 +182,8 @@ HISTORY_PAST = [
 # ---- R3-UI ----
 CONTACT_RETENTION_DAYS = 7      # optional name/phone anonymised 7 days after the order
 TABLE_LOCK_TIMEOUT_MINUTES = 120  # sessionTimeout: safety net, lock released after 2 h idle; normally the Cashier releases the table (UC12)
+
+
+# ---- R6-P4: orders of the 7-day report that are not Served (412 - 389 = 23) ----
+REPORT_STATUS_OTHER = [("Pending", 3), ("Awaiting Payment", 3), ("Paid", 3), ("Preparing", 2), ("Ready", 2),
+                       ("Rejected", 4), ("Cancelled", 6)]

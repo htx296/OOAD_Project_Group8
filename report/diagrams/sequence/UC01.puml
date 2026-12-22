@@ -12,21 +12,22 @@ C -> W ++ : scanQR()
 C -> W : openLink(url)
 note over C, W : A2: if the website cannot be reached, the customer retries when connectivity is restored.
 W -> SC ++ : startSession(tableId, deviceToken)
+note over SC, NS : One transaction: the table row is locked (SELECT ... FOR UPDATE) while the session is looked up\nand created, so two phones cannot create two sessions.
 SC -> T ++ : findById(tableId)
 return table, status
 SC -> SC : validateTable(tableId)
 alt valid and available table
   SC -> TS ++ : findActiveByTable(tableId)
   return session, lockedBy
-  alt table locked by another device
+  alt active session locked by another device (A3)
     SC --> W : tableInUse
     W -> C : showTableInUse()\n"Please order from the first phone or ask staff"
-  else table free or locked by this device
-    alt session exists (resume)
+  else no active session, or locked by this device
+    alt locked_by = this deviceToken (resume)
       SC -> TS ++ : acquireLock(deviceToken)
       return locked
       SC --> W : session (resumed)
-    else no session yet
+    else no active session
       create NS
       SC -> NS : <<create>>(tableId, deviceToken)
       note right of NS : the creating device acquires the table lock
@@ -49,5 +50,5 @@ else invalid or unavailable table (A1)
 end
 deactivate SC
 deactivate W
-note over C, TS : The lock is released manually by the Cashier (Release table, UC12) after the customer has paid and left,\nor automatically after 2 hours without activity.
+note over C, TS : The Cashier releases the table (Release table, UC12) after the customer has paid and left, or a job releases it after 2 hours without activity.\nBoth end the session (is_active = FALSE, locked_by = NULL), so the next scan creates a new session.
 @enduml

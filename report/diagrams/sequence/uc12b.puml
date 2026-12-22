@@ -7,6 +7,7 @@ boundary ":HistoryDetailView" as HD
 control ":HistoryController" as C
 entity ":Order" as O
 entity ":Payment" as P
+entity ":TableSession" as T
 U -> V ++ : enterFilters(dateRange, orderId, table, status, method)
 V -> C ++ : searchHistory(filters)
 C -> C : validateFilters()
@@ -31,8 +32,17 @@ else valid filters, authorised user
     return orderItems
     C -> P ++ : getPayment(orderId)
     return paymentDetails
+    opt user is Manager
+      C -> O ++ : findById(orderId)
+      return order (tableSessionId)
+      C -> T ++ : findById(tableSessionId)
+      return contact
+    end
     return details
     HD -> U : displayItemAndPaymentDetails()
+    opt user is Manager
+      HD -> U : showContactInfo()
+    end
     deactivate HD
   else no matching records (A1)
     C --> V : emptyResult

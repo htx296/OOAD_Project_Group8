@@ -12,7 +12,7 @@ C -> O ++ : findToday()
 return todayOrders
 return orders with status
 V -> U : displayHistoryRecords(orders)
-loop page open
+loop every 5 s while page is open
   V -> C ++ : getTodayOrders()
   alt refresh ok
     C -> O ++ : findToday()
@@ -21,24 +21,45 @@ loop page open
     V -> U : updateStatusDisplay()
   else refresh fails (A4)
     C --> V : error
+    deactivate C
     V -> U : keepLastKnownList()
     V -> U : allowRetry()
   end
-end
-opt Cashier chooses Release table (customer has paid and left)
-  U -> V ++ : releaseTable(tableId)
-  V -> C ++ : releaseTable(tableId)
-  C -> T ++ : findActiveByTable(tableId)
-  return tableSession
-  opt order of the table is not Paid (A5)
-    V -> U : confirmRelease(orderId)
-    U -> V : confirm()
+  opt Cashier chooses Release table (customer has paid and left)
+    U -> V : releaseTable(tableId)
+    V -> C ++ : releaseTable(tableId, false)
+    C -> T ++ : findActiveByTable(tableId)
+    return tableSession
+    alt no active session (A6)
+      C --> V : noActiveSession
+      V -> U : showTableReleased(tableId)
+    else active session
+      C -> O ++ : findOpenByTableSession(tableSessionId)
+      return openOrder
+      alt no open order
+        C -> T ++ : endSession()
+        return ended
+        C --> V : released
+        V -> U : showTableReleased(tableId)
+      else open order (A5)
+        C --> V : confirmationRequired(orderId)
+        deactivate C
+        V -> U : confirmRelease(orderId)
+        U --> V : confirmed / cancelled
+        alt confirmed
+          V -> C ++ : releaseTable(tableId, true)
+          C -> T ++ : findActiveByTable(tableId)
+          return tableSession
+          C -> T ++ : endSession()
+          return ended
+          return released
+          V -> U : showTableReleased(tableId)
+        else cancelled
+          note over V, T : the table stays locked
+        end
+      end
+    end
   end
-  C -> T ++ : releaseLock()
-  return released
-  return released
-  V -> U : showTableReleased(tableId)
-  deactivate V
 end
 deactivate V
 note over U, T : Orders in a final state (Served, Rejected, Cancelled) are no longer re-checked.\nThe Manager performs this use case through inheritance from the Cashier.

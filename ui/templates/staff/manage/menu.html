@@ -56,7 +56,7 @@
           <input class="form-control" id="if-name" name="name" required maxlength="80" autocomplete="off" placeholder="e.g. Caramel Macchiato…">
           <div class="invalid-feedback">Enter an item name, e.g. Caramel Macchiato.</div></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="if-cat">Category <span class="text-danger">*</span></label>
-          <select class="form-select" id="if-cat" name="category_id" required>{% for c in categories_all %}{% if c.is_active %}<option value="{{ c.id }}">{{ c.name }}</option>{% endif %}{% endfor %}</select></div>
+          <select class="form-select" id="if-cat" name="category_id" required>{% for c in categories_all %}<option value="{{ c.id }}">{{ c.name }}{% if not c.is_active %} (inactive){% endif %}</option>{% endfor %}</select></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="if-price">Price (VND) <span class="text-danger">*</span></label>
           <div class="input-group has-validation"><input type="number" inputmode="numeric" class="form-control tnum" id="if-price" name="price" required min="1" step="1000" autocomplete="off" placeholder="e.g. 45000…"><span class="input-group-text">₫</span>
           <div class="invalid-feedback">Enter a price above 0, e.g. 45000.</div></div></div>
@@ -66,6 +66,8 @@
           <textarea class="form-control" id="if-desc" name="description" rows="3" maxlength="200" autocomplete="off" placeholder="e.g. Espresso, steamed milk and caramel…"></textarea></div>
         <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="if-avail" name="is_available" checked>
           <label class="form-check-label" for="if-avail">Available for ordering <span class="text-body-secondary">(Kitchen can switch this to Sold out at any time)</span></label></div></div>
+        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="if-active" name="is_active" checked>
+          <label class="form-check-label" for="if-active">Active <span class="text-body-secondary">(shown on the customer menu; switch on to reactivate an item)</span></label></div></div>
       </div></div>
       <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-primary btn-touch" onclick="submitModalForm('itemForm')"><i class="bi bi-check-lg me-1 lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Save Item</button></div>
@@ -96,7 +98,7 @@
     const f = document.getElementById('itemForm'); resetForm(f);
     const d = btn ? btn.dataset : null;
     document.getElementById('itemModalTitle').textContent = d ? 'Edit Menu Item' : 'Add Menu Item';
-    if (d) { f.id.value = d.id; f.name.value = d.name; f.category_id.value = d.category; f.price.value = d.price; f.description.value = d.desc; f.is_available.checked = d.avail === '1'; }
+    if (d) { f.id.value = d.id; f.name.value = d.name; f.category_id.value = d.category; f.price.value = d.price; f.description.value = d.desc; f.is_available.checked = d.avail === '1'; f.is_active.checked = d.active === '1'; }
     else f.id.value = '';
     itemModal.show();
   }

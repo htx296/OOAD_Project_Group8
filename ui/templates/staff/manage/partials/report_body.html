@@ -4,12 +4,17 @@
   {% include "staff/manage/partials/kpi.html" with icon="bi-cash-stack" label="Total revenue" value=total|vnd %}
   {% include "staff/manage/partials/kpi.html" with icon="bi-receipt" label="Orders" value=orders %}
   {% include "staff/manage/partials/kpi.html" with icon="bi-bag-check" label="Served orders" value=served %}
-  {% include "staff/manage/partials/kpi.html" with icon="bi-graph-up-arrow" label="Avg. order value" value=aov|vnd %}
   {% include "staff/manage/partials/kpi.html" with icon="bi-trophy" label="Top item" value=top_item small=True sub=top_sub %}
 </div>
 <div class="row g-3 mb-3">
-  <div class="col-12"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+  <div class="col-12 col-lg-8"><div class="card border-0 shadow-sm h-100"><div class="card-body">
     <h2 class="h6 fw-bold mb-3">Daily revenue</h2><div class="chart-box"><canvas id="revChart" role="img" aria-label="Bar chart of daily revenue for {{ range_label }}. Total {{ total|vnd }}."></canvas></div></div></div></div>
+  <div class="col-12 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 fw-bold mb-2">Orders by Status</h2>
+    <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Orders by status</caption>
+      <thead><tr><th scope="col">Status</th><th scope="col" class="text-end">Orders</th></tr></thead>
+      <tbody>{% for name, n in by_status %}<tr><td><span class="badge status {{ name|status_class }}">{{ name }}</span></td><td class="text-end tnum fw-semibold">{{ n }}</td></tr>{% endfor %}</tbody></table>
+  </div></div></div>
 </div>
 <div class="card border-0 shadow-sm"><div class="card-body">
   <h2 class="h6 fw-bold mb-3">Top-Selling Items</h2>

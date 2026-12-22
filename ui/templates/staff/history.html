@@ -10,7 +10,9 @@
   <div class="card-body row g-2 g-md-3 align-items-end">
     <div class="col-6 col-md-3 col-xl"><label for="h-from" class="form-label small fw-semibold">From</label><input type="date" id="h-from" class="form-control" name="date_from" autocomplete="off" value="{{ f.date_from|default:'2026-12-19' }}"></div>
     <div class="col-6 col-md-3 col-xl"><label for="h-to" class="form-label small fw-semibold">To</label><input type="date" id="h-to" class="form-control" name="date_to" autocomplete="off" value="{{ f.date_to|default:'2026-12-19' }}"></div>
-    <div class="col-12 col-md-3 col-xl"><label for="h-q" class="form-label small fw-semibold">Order ID</label><input type="search" inputmode="numeric" id="h-q" class="form-control" name="q" autocomplete="off" spellcheck="false" placeholder="e.g. 1052…" value="{{ f.q }}"></div>
+    <div class="col-12 col-md-3 col-xl" style="min-width:9.5rem"><label for="h-q" class="form-label small fw-semibold">Order ID</label><input type="search" inputmode="numeric" id="h-q" class="form-control" name="q" autocomplete="off" spellcheck="false" placeholder="e.g. 1052…" value="{{ f.q }}"></div>
+    <div class="col-6 col-md-3 col-xl-auto"><label for="h-table" class="form-label small fw-semibold">Table</label>
+      <select class="form-select" style="min-width:8rem" id="h-table" name="table"><option value="">All Tables</option>{% for t in tables %}<option {% if f.table == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-3 col-xl-auto"><label for="h-status" class="form-label small fw-semibold">Status</label>
       <select class="form-select" style="min-width:11rem" id="h-status" name="status"><option value="">All Statuses</option>{% for s in statuses %}<option {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
     <div class="col-6 col-md-3 col-xl-auto"><label for="h-method" class="form-label small fw-semibold">Payment Method</label>
@@ -19,7 +21,7 @@
   </div>
 </form>
 
-<section class="card border-0 shadow-sm" aria-labelledby="h-results">
+<section id="h-list" class="card border-0 shadow-sm" aria-labelledby="h-results" hx-get="{{ request.get_full_path }}" hx-trigger="every 5s" hx-select="#h-list" hx-target="this" hx-swap="outerHTML">
   <h2 class="visually-hidden" id="h-results">Results</h2>
   <div class="table-responsive">
     <table class="table table-hover table-stack table-history align-middle mb-0">
@@ -34,7 +36,7 @@
           <td class="text-body-secondary tnum c-time" data-label="Time">{{ o.when }}</td>
           <td class="text-end cell-actions c-go"><a class="btn btn-sm btn-outline-primary stretched-link" href="{% url 'staff:history_detail' o.id %}" aria-label="View details of order {{ o.id }}"><span class="go-label">View Details</span><i class="bi bi-chevron-right go-chevron" aria-hidden="true"></i></a></td>
         <td class="text-end c-rel" data-label="Table lock">{% if o.table_locked %}<button type="button" class="btn btn-sm btn-outline-dark position-relative btn-release" hx-post="{% url 'staff:release_table' o.table %}" hx-vals='{"qs": "{{ request.GET.urlencode|escapejs }}"}' hx-swap="none"
-            {% if o.unpaid %}data-confirm="Order #{{ o.id }} has not been paid yet. Release table {{ o.table }} anyway? The next customer who scans the QR code will be able to start a new session." data-confirm-title="Release Unpaid Table?" data-confirm-label="Release Table"{% endif %}
+            {% if o.open_order %}data-confirm="Order #{{ o.open_order }} of table {{ o.table }} is not paid yet. Release the table anyway? Its session ends and the next scan starts a new one." data-confirm-title="Release Table With Unpaid Order?" data-confirm-label="Release Table"{% endif %}
             aria-label="Release table {{ o.table }}"><i class="bi bi-unlock" aria-hidden="true"></i> Release table</button>{% endif %}</td>
         </tr>
         {% empty %}<tr><td colspan="8" class="cell-empty"><div class="empty-state" role="status"><i class="bi bi-receipt" aria-hidden="true"></i><div class="title">No Orders Found</div>
@@ -43,7 +45,7 @@
     </table>
   </div>
   <div class="card-footer bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <small class="text-body-secondary d-block">A table stays locked for its first phone until the Cashier chooses <b>Release table</b> (customer has paid and left) or 2&nbsp;hours pass without activity.</small>
+    <small class="text-body-secondary d-block">A table stays locked for its first phone until <b>Release table</b> ends its session or 2&nbsp;hours pass without activity.</small>
     <small class="text-body-secondary tnum" aria-live="polite">{% if total_rows %}Showing 1–{{ total_rows }} of {{ total_rows }}&nbsp;orders{% else %}0&nbsp;orders{% endif %}</small>
   </div>
 </section>

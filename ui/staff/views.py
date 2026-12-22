@@ -285,13 +285,14 @@ def _timeline(o):
     return [{"status": s, "note": n, "time": t} for s, n, t in ev]
 
 
-HISTORY_FILTERS = ("q", "status", "method", "date_from", "date_to")
+HISTORY_FILTERS = ("q", "table", "status", "method", "date_from", "date_to")
 
 
 def _history_rows(request):
     q = request.GET.get("q", "").strip().lstrip("#")
     status = request.GET.get("status", "")
     method = request.GET.get("method", "")
+    table = request.GET.get("table", "")
     d_from = request.GET.get("date_from") or TODAY
     d_to = request.GET.get("date_to") or TODAY
     if d_from > d_to:
@@ -300,6 +301,8 @@ def _history_rows(request):
     rows = [o for o in rows if d_from <= o["date"] <= d_to]
     if q:
         rows = [o for o in rows if q in str(o["id"])]
+    if table:
+        rows = [o for o in rows if o["table"] == table]
     if status:
         rows = [o for o in rows if o["status"] == status]
     if method:
@@ -308,27 +311,29 @@ def _history_rows(request):
 
 
 _PAID = ("Paid", "Preparing", "Ready", "Served")
+_OPEN = ("Pending", "Awaiting Payment")   # neither paid (Success) nor Rejected/Cancelled
 
 
 def _mark_release(rows):
-    """Add the 'Release table' state to the newest order of every locked table (UC12)."""
-    if not LOCKED_TABLES:
-        for o in ORDERS.values():
-            if o.get("date", TODAY) == TODAY and o["status"] not in ("Rejected", "Cancelled", "Pending") and NOW_MIN - _mins(o["created"]) < 120:
-                LOCKED_TABLES[o["table"]] = True
-    newest = {}
+    """Mark the newest order of every table with an active session (In use + Release table, UC12)."""
+    today = [o for o in ORDERS.values() if o.get("date", TODAY) == TODAY]
+    for o in today:
+        if NOW_MIN - _mins(o["created"]) < 120:
+            LOCKED_TABLES.setdefault(o["table"], True)     # the session starts at the first scan
+    newest, open_order = {}, {}
+    for o in sorted(today, key=lambda o: o["id"]):
+        newest[o["table"]] = o["id"]
+        if o["status"] in _OPEN:
+            open_order[o["table"]] = o["id"]
     for o in rows:
-        if o["date"] == TODAY and o["status"] not in ("Rejected", "Cancelled", "Pending") and (o["table"] not in newest or o["id"] > newest[o["table"]]["id"]):
-            newest[o["table"]] = o
-    for o in rows:
-        o["table_locked"] = newest.get(o["table"]) is o and LOCKED_TABLES.get(o["table"], False)
-        o["unpaid"] = o["status"] not in _PAID
+        o["table_locked"] = newest.get(o["table"]) == o["id"] and LOCKED_TABLES.get(o["table"], False)
+        o["open_order"] = open_order.get(o["table"])
     return rows
 
 
 @require_POST
 def release_table(request, table):
-    """UC12 'Release table': M_TableSession.releaseLock() so the next customer can scan (the 2 h idle expiry is only the safety net)."""
+    """UC12 'Release table': M_TableSession.endSession(); a new scan creates a new session (2 h idle expiry is the safety net)."""
     LOCKED_TABLES[table] = False
     resp = HttpResponse(status=204)
     resp["HX-Redirect"] = reverse("staff:history") + (("?" + request.POST.get("qs")) if request.POST.get("qs") else "") 
@@ -341,7 +346,8 @@ def history(request):
     ctx = staff_context(role, "history", badges=_badges(), orders=rows, total_rows=len(rows),
                         statuses=["Pending", "Awaiting Payment", "Paid", "Preparing", "Ready", "Served", "Rejected", "Cancelled"],
                         methods=["Cash", "Bank card", "E-wallet"], f=request.GET, demo_empty=_demo_empty(request),
-                        filtered=any(request.GET.get(k) for k in HISTORY_FILTERS))
+                        filtered=any(request.GET.get(k) for k in HISTORY_FILTERS),
+                        tables=[f"{n:02d}" for n in range(1, 13)])
     return render(request, "staff/history.html", ctx)
 
 

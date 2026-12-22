@@ -16,7 +16,7 @@
     </td>
     <td data-label="State">{% if it.is_active %}<span class="badge text-bg-light border text-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
     <td class="text-end text-nowrap cell-actions">
-      <button class="btn btn-sm btn-outline-secondary" type="button" data-id="{{ it.id }}" data-name="{{ it.name }}" data-category="{{ it.category_id }}" data-price="{{ it.price }}" data-desc="{{ it.description }}" data-avail="{% if it.is_available %}1{% else %}0{% endif %}" onclick="openItemModal(this)" aria-label="Edit {{ it.name }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="btn-lbl"> Edit</span></button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" data-id="{{ it.id }}" data-name="{{ it.name }}" data-category="{{ it.category_id }}" data-price="{{ it.price }}" data-desc="{{ it.description }}" data-avail="{% if it.is_available %}1{% else %}0{% endif %}" data-active="{% if it.is_active %}1{% else %}0{% endif %}" onclick="openItemModal(this)" aria-label="Edit {{ it.name }}"><i class="bi bi-pencil" aria-hidden="true"></i><span class="btn-lbl"> Edit</span></button>
       {% if it.is_active %}
       <button class="btn btn-sm btn-outline-warning" type="button" hx-post="{% url 'management:item_action' it.id 'active' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this"
         data-confirm="“{{ it.name }}” will be hidden from the customer menu. You can activate it again at any time." data-confirm-title="Deactivate Item?" data-confirm-label="Deactivate Item" aria-label="Deactivate {{ it.name }}"><i class="bi bi-eye-slash" aria-hidden="true"></i> Deactivate</button>

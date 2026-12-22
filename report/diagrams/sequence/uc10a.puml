@@ -8,7 +8,11 @@ control ":ServiceController" as C
 boundary ":ServiceTaskPage" as P
 actor ":Waiter" as W
 [o->> A : assignWaiter(orderId)
-A -> E : createUnassigned(orderId)
+A -> E ++ : findByOrder(orderId)
+return serviceEvent
+opt no service event yet
+  A -> E : createUnassigned(orderId)
+end
 A -> S ++ : findOnDutyWaiters()
 return waiters (fewest open tasks first)
 alt on-duty Waiter found

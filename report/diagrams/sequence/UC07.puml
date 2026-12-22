@@ -4,9 +4,17 @@ mainframe sd UC07 Review Order
 actor ":Kitchen" as K
 boundary ":OrderReviewPage" as RP
 control ":ReviewController" as RC
+entity ":KitchenQueue" as KQ
 entity ":Order" as O
 entity ":Notification" as N
 
+loop every 5 s while page is open
+  RP -> RC ++ : getPendingOrders()
+  RC -> KQ ++ : getPendingOrders()
+  return orders
+  return orders
+  RP -> K : displayQueue(orders)
+end
 K -> RP ++ : openPendingOrder(orderId)
 RP -> RC ++ : getOrder(orderId)
 RC -> O ++ : findById(orderId)
@@ -23,7 +31,7 @@ alt Confirm
     RC -> O ++ : setStatus(AwaitingPayment)
     RC -> O : startPaymentDeadline()
     deactivate O
-    RC -> N ++ : notify(total, paymentOptions)
+    RC -> N ++ : notify(orderId, total, paymentOptions)
     deactivate N
     RC --> RP : confirmed
   else status already changed (A3)
@@ -42,7 +50,7 @@ else Reject
       RC -> O ++ : setStatus(Rejected)
       RC -> O : saveReason(reason)
       deactivate O
-      RC -> N ++ : notifyRejection(reason)
+      RC -> N ++ : notifyRejection(orderId, reason)
       deactivate N
       RC --> RP : rejected
     else status already changed (A3)

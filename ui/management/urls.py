@@ -18,5 +18,4 @@ urlpatterns = [
     path("accounts/<int:pk>/toggle/", views.account_toggle, name="account_toggle"),
     path("reports/", views.reports, name="reports"),
     path("reports/data/", views.reports_partial, name="reports_partial"),
-    path("reports/export/", views.reports_export, name="reports_export"),
 ]

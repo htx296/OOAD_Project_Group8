@@ -1,5 +1,11 @@
 @startuml
 !include common_seq.inc
+skinparam maxMessageSize 380
+skinparam ParticipantPadding 4
+skinparam defaultFontSize 18
+skinparam note {
+FontSize 18
+}
 mainframe sd UC03 Manage Cart
 actor ":Customer" as C
 boundary ":ItemDetailView" as ID
@@ -12,11 +18,13 @@ entity ":CartItem" as CI
 opt customer adds an item
   C -> ID ++ : addToCart(itemId, qty, notes)
   ID -> CC ++ : addItem(sessionId, itemId, qty, notes)
+  CC -> CA ++ : findOrCreateBySession(tableSessionId)
+  return cart
   CC -> MI ++ : checkAvailability(itemId)
   return available, price
   alt item available
     create CI
-    CC -> CI : <<create>>(itemId, qty, notes)
+    CC -> CI : <<create>>(cartId, itemId, qty, notes, unitPrice)
     CC -> CA ++ : addItem(cartItem)
     CA -> CA : recalculateTotal()
     return cart
@@ -31,36 +39,50 @@ opt customer adds an item
 end
 C -> CP ++ : openCart()
 CP -> CC ++ : getCart(sessionId)
+CC -> CA ++ : findOrCreateBySession(tableSessionId)
+return cart
 CC -> CA ++ : getItems()
 return cartItems (cartItemId, qty, notes), total
 return cartDetails
 CP -> C : displayCart()
 alt customer edits quantity or notes
   C -> CP : editItem(cartItemId, qty, notes)
-  CP -> CC ++ : updateCart(cartItemId, qty, notes)
-  alt valid positive quantity
+  CP -> CC ++ : updateCart(sessionId, cartItemId, qty, notes)
+  CC -> CA ++ : findOrCreateBySession(tableSessionId)
+  return cart
+  alt cartItemId is not a line of this cart
+    CC --> CP : rejected
+    CP -> C : displayCart()
+  else line of this cart and valid positive quantity
     CC -> CA ++ : updateItem(cartItemId, qty, notes)
     CA -> CA : recalculateTotal()
     return cart
     CC --> CP : updatedCart
     CP -> C : displayUpdatedCart()
-  else invalid quantity (A1)
+  else line of this cart and invalid quantity (A1)
     CC --> CP : invalidQuantity
     CP -> C : requestValidQuantity()
   end
   deactivate CC
 else customer removes an item
   C -> CP : removeItem(cartItemId)
-  CP -> CC ++ : removeItem(cartItemId)
-  CC -> CA ++ : removeItem(cartItemId)
-  CA -> CA : recalculateTotal()
+  CP -> CC ++ : removeItem(sessionId, cartItemId)
+  CC -> CA ++ : findOrCreateBySession(tableSessionId)
   return cart
-  CC --> CP : updatedCart
-  deactivate CC
-  opt cart is empty (A2)
-    CP -> C : showEmptyCart()
-    CP -> C : disableSubmit()
+  alt cartItemId is a line of this cart
+    CC -> CA ++ : removeItem(cartItemId)
+    CA -> CA : recalculateTotal()
+    return cart
+    CC --> CP : updatedCart
+    opt cart is empty (A2)
+      CP -> C : showEmptyCart()
+      CP -> C : disableSubmit()
+    end
+    CP -> C : displayUpdatedCart()
+  else line of another session's cart
+    CC --> CP : rejected
+    CP -> C : displayCart()
   end
-  CP -> C : displayUpdatedCart()
+  deactivate CC
 end
 @enduml

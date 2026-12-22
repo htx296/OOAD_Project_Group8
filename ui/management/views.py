@@ -4,11 +4,10 @@ Prototype: state lives in module-level copies of config.mock_data; the real
 system replaces these with M_MenuItem / M_Category / M_StaffAccount queries.
 """
 import copy
-import csv
 import random
 from datetime import date, timedelta
 
-from django.http import Http404, HttpResponse
+from django.http import Http404
 from django.shortcuts import render
 
 from config import mock_data as md
@@ -80,13 +79,14 @@ def item_save(request):
         pk = request.POST.get("id")
         data = {"name": request.POST.get("name", "").strip(), "category_id": int(request.POST.get("category_id") or 1),
                 "price": int(request.POST.get("price") or 0), "description": request.POST.get("description", ""),
-                "is_available": bool(request.POST.get("is_available"))}
+                "is_available": bool(request.POST.get("is_available")),
+                "is_active": bool(request.POST.get("is_active"))}
         if pk:
             for it in ITEMS:
                 if it["id"] == int(pk):
                     it.update(data)
         elif data["name"] and data["price"] > 0:
-            ITEMS.append({"id": max(i["id"] for i in ITEMS) + 1, "is_active": True, "icon": "bi-cup-hot-fill", **data})
+            ITEMS.append({"id": max(i["id"] for i in ITEMS) + 1, "icon": "bi-cup-hot-fill", **data})
     return render(request, "staff/manage/partials/items_table.html", _items_ctx(request))
 
 
@@ -181,8 +181,19 @@ def account_role(request, pk):
         if role not in ROLE_CLASS:
             return _retarget(render(request, "staff/manage/partials/account_role_form.html",
                                     {"s": s, "roles": list(ROLE_CLASS), "error": "Choose a valid role."}))
-        old, s["role"] = s["role"], role
-        return _account_response(request, s, f"{s['name']}: role changed from {old} to {role}.")
+        name = request.POST.get("name", "").strip() or s["name"]
+        username = request.POST.get("username", "").strip() or s["username"]
+        pw = request.POST.get("password", "")
+        error = None
+        if any(o["username"] == username and o["id"] != pk for o in STAFF):
+            error = "Username already exists. Choose another one."
+        elif pw and len(pw) < 8:
+            error = "The new password must be at least 8 characters."
+        if error:
+            return _retarget(render(request, "staff/manage/partials/account_role_form.html",
+                                    {"s": s, "roles": list(ROLE_CLASS), "error": error}))
+        s.update(name=name, username=username, role=role)
+        return _account_response(request, s, f"{name}: account updated.")
     return render(request, "staff/manage/partials/account_role_form.html", {"s": s, "roles": list(ROLE_CLASS)})
 
 
@@ -211,6 +222,18 @@ def _daily_30():
     return out
 
 
+def _orders_by_status(orders, served):
+    """Orders of the period per status (UC15 step 4); the rows add up to the Orders card."""
+    other = md.REPORT_STATUS_OTHER
+    rest, weight = orders - served, sum(n for _, n in other)
+    counts = [rest * n // weight for _, n in other]
+    for i in range(rest - sum(counts)):
+        counts[i] += 1
+    rows = [(name, c) for (name, _), c in zip(other, counts)]
+    rows.insert(5, ("Served", served))      # OrderStatus order: after Ready, before Rejected
+    return rows
+
+
 def _report_ctx(request):
     p = request.GET
     preset = p.get("preset", "7")
@@ -231,7 +254,7 @@ def _report_ctx(request):
         "preset": preset, "from_iso": start.isoformat(), "to_iso": end.isoformat(),
         "range_label": f"{start:%d/%m/%Y} – {end:%d/%m/%Y}",
         "labels": [f"{d:%d/%m}" for d, _ in series], "values": [v for _, v in series],
-        "total": total, "orders": orders, "served": served, "aov": round(total / orders / 1000) * 1000 if orders else 0,
+        "total": total, "orders": orders, "served": served, "by_status": _orders_by_status(orders, served),
         "top_item": top[0][0], "top_sub": f"{top[0][1]} units sold", "top": [{"name": n, "qty": q, "revenue": r, "pct": round(q * 100 / maxq)} for n, q, r in top],
     }
 
@@ -243,13 +266,3 @@ def reports(request):
 
 def reports_partial(request):
     return render(request, "staff/manage/partials/report_body.html", _report_ctx(request))
-
-
-def reports_export(request):
-    c = _report_ctx(request)
-    resp = HttpResponse(content_type="text/csv")
-    resp["Content-Disposition"] = 'attachment; filename="sales_report.csv"'
-    w = csv.writer(resp)
-    w.writerow(["date", "revenue_vnd"])
-    w.writerows(zip(c["labels"], c["values"]))
-    return resp

@@ -9,6 +9,7 @@ System Analysis and Design group project: a QR-code based ordering system for a 
 |---|---|
 | `report/Group8_Final_Report.docx` | Final report (analysis, design, UI, database) |
 | `report/diagrams/sequence/` | PlantUML sources of the sequence diagrams (Chapter 3). Render with `plantuml *.puml`; all files include `common_seq.inc`. |
+| `report/diagrams/activity/` | Renderer of the customer ordering activity diagram, Figure 3.2 (Python, absolute paths) |
 | `report/diagrams/state/` | Order state machine renderer (Python) |
 | `report/diagrams/design/` | Python (Pillow) renderers for the Astah-style Chapter 4 diagrams (package, class, deployment, ERD, screen flows). They were written for the authoring environment and use absolute paths; adjust the paths before running. |
 | `report/notes/` | Business decisions, change log and review notes |

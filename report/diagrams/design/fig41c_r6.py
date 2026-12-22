@@ -41,19 +41,19 @@ vx,vw=190,160
 node(vx,40,vw,190,"device","VPS (Linux server)")
 comp(vx+10,70,vw-20,40,"execution environment",["TLS termination, reverse proxy"],"Nginx")
 comp(vx+10,118,vw-20,48,"execution environment",["MVC application (View, Controller,","Model packages), HTMX fragments"],"Gunicorn + Django app")
-comp(vx+10,174,vw-20,50,"execution environment",["payment-deadline expiry, table-lock","release, 7-day contact-data purge"],"APScheduler process")
+comp(vx+10,174,vw-20,50,"execution environment",["payment-deadline expiry, idle table-","session release, waiter-task retry,","7-day contact-data purge"],"APScheduler process")
 # DB
 dx,dw=396,62
 node(dx,95,dw,90,"device","MySQL server")
 cv.text(dx+dw/2,95+24+14,"\u00abdatabase\u00bb","Regular",6.5,"mm"); cv.text(dx+dw/2,95+24+26,"14 tables","Regular",7,"mm"); cv.text(dx+dw/2,95+24+36,"(Section 4.3)","Regular",6.5,"mm")
 # links
 ny=90
-arrow([(cx+cw-8,96),(cx+cw+20,96),(cx+cw+20,ny),(vx+10,ny)],"HTTPS\n5 s polling\n(status, queue,\ntasks)",(cx+cw+36,52))
+arrow([(cx+cw-8,96),(cx+cw+20,96),(cx+cw+20,ny),(vx+10,ny)],"HTTPS\n5 s polling\n(status pages,\nstaff lists)",(cx+cw+36,52))
 arrow([(cx+cw-8,196),(cx+cw+20,196),(cx+cw+20,ny),(vx+10,ny)])
 cv.d.ellipse([(cx+cw+20-2)*SS,(ny-2)*SS,(cx+cw+20+2)*SS,(ny+2)*SS],fill="black")
 arrow([(vx+vw/2,110),(vx+vw/2,118)],None,None)
-cv.text(vx+vw/2+6,114,"WSGI","Regular",6,"lm")
+cv.text(vx+vw/2+6,114,"HTTP","Regular",6,"lm")
 arrow([(vx+vw-10,142),(vx+vw+10,142),(vx+vw+10,150),(dx,150)],None,None)
 arrow([(vx+vw-10,199),(vx+vw+30,199),(vx+vw+30,172),(dx,172)])
 cv.text((vx+vw+dx)/2+1,160,'MySQL','Regular',6.3,'mm'); cv.text((vx+vw+dx)/2+1,167,'protocol','Regular',6.3,'mm')
-print(cv.save('/home/user/report_extract/r4/P3/fig41c.png'),W,H)
+print(cv.save('/home/user/report_extract/r6/P3/fig41c.png'),W,H)

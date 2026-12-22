@@ -9,7 +9,6 @@ entity ":MenuItem" as MI
 entity ":Order" as O
 entity "newOrder:Order" as NO
 entity ":OrderItem" as OI
-control ":KitchenQueue" as KQ
 
 C -> CP ++ : selectSubmitOrder()
 CP -> OC ++ : submitOrder(sessionId, requestId)
@@ -18,8 +17,9 @@ return existing order (orderId, status) or none
 alt duplicate requestId (A3)
   OC --> CP : existing orderId, current status
   CP -> C : showOrderId()
-  CP -> C : showStatus()
 else new request
+  OC -> CA ++ : findOrCreateBySession(tableSessionId)
+  return cart
   OC -> CA ++ : getItems()
   return cartItems
   loop for each cart item
@@ -27,7 +27,7 @@ else new request
     return available, price
   end
   alt cart valid, items available, prices unchanged
-    note over OC, KQ : One transaction: order, order items and cart.clear() are saved together.
+    note over OC, OI : One transaction: order, order items and cart.clear() are saved together.
     create NO
     OC -> NO : <<create>>(tableSessionId, requestId, total, timestamp, Pending)
     loop for each cart item
@@ -36,11 +36,8 @@ else new request
     end
     OC -> CA ++ : clear()
     deactivate CA
-    OC -> KQ ++ : enqueue(order)
-    deactivate KQ
     OC --> CP : orderId, Pending
     CP -> C : showOrderId()
-    CP -> C : showStatus(Pending)
   else empty or invalid cart (A1)
     OC --> CP : validationError
     CP -> C : showRequiredCorrection()

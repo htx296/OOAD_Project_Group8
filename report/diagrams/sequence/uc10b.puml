@@ -10,7 +10,9 @@ W -> P ++ : confirmServed(orderId)
 P -> C ++ : confirmServed(orderId, waiterId)
 C -> O ++ : findById(orderId)
 return order
-C -> C : verifyAssignedWaiter()
+C -> E ++ : findByOrder(orderId)
+return serviceEvent
+C -> C : verifyAssignedWaiter(serviceEvent, waiterId)
 alt Waiter not assigned to the order (A2)
   C --> P : accessDenied
   P -> W : showErrorMessage(message)

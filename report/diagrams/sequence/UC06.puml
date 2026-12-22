@@ -8,11 +8,11 @@ entity ":Order" as O
 entity ":Payment" as P
 
 U -> V ++ : openOrderStatus()
-V -> C ++ : getOrderStatus(orderId, accessScope)
-C -> C : verifyAccessScope()
+V -> C ++ : getOrderStatus(orderId, sessionId)
+C -> O ++ : findById(orderId)
+return status, rejectReason, tableSessionId
+C -> C : verifyAccessScope(orderId, sessionId)
 alt order belongs to the customer's table session
-  C -> O ++ : findById(orderId)
-  return status, rejectReason
   C -> P ++ : getPaymentState(orderId)
   return paymentState
   C --> V : orderStatus
@@ -23,18 +23,22 @@ alt order belongs to the customer's table session
   else otherwise
     V -> U : displayOrderStatus()
   end
-  loop while status not Served, Rejected or Cancelled
-    V -> C : getOrderStatus(orderId, accessScope)
+  loop every 5 s while status not Served, Rejected or Cancelled
+    V -> C : refreshStatus(orderId, sessionId)
     C -> O ++ : findById(orderId)
-    return latest status, rejectReason
-    C -> P ++ : getPaymentState(orderId)
-    return paymentState
-    alt refresh succeeds
+    return latest status, rejectReason, tableSessionId
+    C -> C : verifyAccessScope(orderId, sessionId)
+    alt order belongs to the session and refresh succeeds
+      C -> P ++ : getPaymentState(orderId)
+      return paymentState
       C --> V : orderStatus
       V -> U : updateStatusDisplay()
       opt latest status is Rejected
         V -> U : showRejectionReason()
       end
+    else order not of this session (A3)
+      C --> V : accessDenied
+      V -> U : denyDisclosure()
     else refresh fails (A4)
       V -> U : keepLastKnownState()\nallowRetry()
     end

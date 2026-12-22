@@ -1,7 +1,7 @@
 import sys,json
 sys.path.insert(0,'/home/user/report_extract/ch4/F/s')
 from gfx import *
-D=json.load(open('/home/user/report_extract/r4/P3/cls4.json'))
+D=json.load(open('/home/user/report_extract/r6/P3/cls6.json'))
 def build(names,stereo,title,out,ncols=4,maxw=168,FS=7.0,fixedW=734):
     Style.FS=FS; Style.LH=FS+1.0
     tmp=Cv(10,10)
@@ -26,7 +26,7 @@ def build(names,stereo,title,out,ncols=4,maxw=168,FS=7.0,fixedW=734):
     print(out,sz,'W,H',round(W),round(H),'scale %.3f'%sc,'printed pt %.2f'%(FS*sc))
     return W,H
 if __name__=='__main__':
-    out='/home/user/report_extract/r4/P3/'
+    out='/home/user/report_extract/r6/P3/'
     Va=['V_LoginPage','V_Dashboard','V_OrderingWebsite','V_MenuPage','V_ItemDetailView','V_CartPage','V_OrderStatusPage','V_PaymentPage']
     Vb=[k for k in D if k.startswith('V_') and k not in Va]
     Ca=['C_SessionController','C_MenuController','C_CartController','C_OrderController','C_ReviewController','C_PaymentController','C_TrackingController']

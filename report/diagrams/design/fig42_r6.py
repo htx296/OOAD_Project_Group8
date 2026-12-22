@@ -1,9 +1,9 @@
 import sys,json
 sys.path.insert(0,'/home/user/report_extract/ch4/F/s')
 from gfx import *
-D=json.load(open('/home/user/report_extract/r4/P3/cls4.json'))
-OUT=sys.argv[1] if len(sys.argv)>1 else '/home/user/report_extract/r4/P3/fig42.png'
-MAXW=float(sys.argv[2]) if len(sys.argv)>2 else 132
+D=json.load(open('/home/user/report_extract/r6/P3/cls6.json'))
+OUT=sys.argv[1] if len(sys.argv)>1 else '/home/user/report_extract/r6/P3/fig42.png'
+MAXW=float(sys.argv[2]) if len(sys.argv)>2 else 140
 Style.FS=float(sys.argv[3]) if len(sys.argv)>3 else 6.6; Style.LH=Style.FS+1.0
 tmp=Cv(10,10)
 B={k:ClassBox(tmp,k,'service' if k in ('M_KitchenQueue','M_SalesReport') else 'entity',*class_strings(D[k]),MAXW) for k in D if k.startswith('M_')}
@@ -58,5 +58,10 @@ L(T('M_Payment'),'R',.5,sa,'L',.45,'0..*','0..1',role='confirmedBy',xo=-14)
 L(T('M_Order'),'B',.5,T('M_KitchenQueue'),'T',.5,'','',kind='use',yo=0) if False else None
 L(T('M_KitchenQueue'),'T',.5,T('M_Order'),'B',.5,'','',kind='use',role='\u00abuse\u00bb',rolepos=(T('M_KitchenQueue').x+T('M_KitchenQueue').w/2+1,T('M_KitchenQueue').y-12))
 L(T('M_SalesReport'),'R',.5,T('M_Payment'),'L',.9,'','',kind='use',xo=9)
+t,o,sr=T('M_Table'),T('M_Order'),T('M_SalesReport')
+L(t,'T',.5,o,'T',.5,'1','0..*',via=[(t.x+t.w/2,TOP-15),(o.x+o.w/2,TOP-15)])
+xv=o.x-10
+L(sr,'L',.15,o,'L',.94,'','',kind='use',via=[(xv,sr.y+.15*sr.h),(xv,o.y+.94*o.h)])
+cv.text(xv+3,sr.y-13,'\u00abuse\u00bb','Regular',Style.FS-.5,'lm')
 print(cv.save(OUT),'W',W,'H',round(H),'scale',min(734/W,490/H))
 for k,b in B.items(): print(k,round(b.x),round(b.y),round(b.w),round(b.h))

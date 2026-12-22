@@ -16,7 +16,7 @@ alt order is in the list
   K -> CP : selectOrder(orderId)
 else order not in the list (A1)
   K -> CP : searchByOrderId(orderId)
-  CP -> PC ++ : getPaymentInfo(orderId)
+  CP -> PC ++ : getCashOrderStatus(orderId)
   PC -> O ++ : findById(orderId)
   return order
   PC -> P ++ : getPaymentState(orderId)
@@ -32,12 +32,18 @@ alt found and payable
   return pendingPayment
   PC -> PC : recheckPayable(order)
   alt Awaiting Payment and before deadline
-    PC -> P ++ : confirm(staffId)
-    return Success
+    note over PC, P : one transaction
     PC -> O ++ : setStatus(Paid)
-    return updated
-    PC --> CP : true (Paid)
-    CP -> K : showPaid()
+    return updated / not updated
+    alt updated
+      PC -> P ++ : confirm(staffId)
+      return Success
+      PC --> CP : true (Paid)
+      CP -> K : showPaid()
+    else not updated (status already changed)
+      PC --> CP : current status
+      CP -> K : showCurrentStatus()
+    end
   else deadline elapsed or order cancelled (A2)
     PC --> CP : false (rejected)
     CP -> K : showCancelled()
