@@ -116,7 +116,8 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            # SQLITE_PATH lets the speed check run on a separate test database file.
+            "NAME": os.environ.get("SQLITE_PATH") or BASE_DIR / "db.sqlite3",
         }
     }
 

@@ -25,7 +25,7 @@
 </div>
 <div class="row g-3 mb-3">
   <div class="col-12 col-lg-8"><div class="card border-0 shadow-sm h-100"><div class="card-body">
-    <h2 class="h6 fw-bold mb-3">Daily revenue</h2><div class="chart-box"><canvas id="revChart" role="img" aria-label="Bar chart of daily revenue for {{ range_label }}. Total {{ total|vnd }}."></canvas></div></div></div></div>
+    <h2 class="h6 fw-bold mb-3">Daily revenue</h2><div class="chart-box"><canvas data-rev-chart role="img" aria-label="Bar chart of daily revenue for {{ range_label }}. Total {{ total|vnd }}."></canvas></div></div></div></div>
   <div class="col-12 col-lg-4"><div class="card border-0 shadow-sm h-100"><div class="card-body">
     <h2 class="h6 fw-bold mb-2">Orders by Status</h2>
     <table class="table table-sm align-middle mb-0"><caption class="visually-hidden">Orders by status</caption>
@@ -49,13 +49,15 @@
   var toInput = document.getElementById('d-to');
   if (fromInput) fromInput.value = '{{ from_iso|escapejs }}';
   if (toInput) toInput.value = '{{ to_iso|escapejs }}';
-  if (typeof Chart === 'undefined' || !document.getElementById('revChart')) return;
+  // No id on the canvas: HTMX settling would copy the old canvas's size attributes onto it and blank the chart.
+  var canvas = document.querySelector('[data-rev-chart]');
+  if (typeof Chart === 'undefined' || !canvas) return;
   Chart.defaults.font.family = getComputedStyle(document.body).fontFamily; Chart.defaults.font.size = 13; Chart.defaults.animation = false;
-  ['revChart'].forEach(function (id) { var c = Chart.getChart(id); if (c) c.destroy(); });
+  Object.values(Chart.instances).forEach(function (c) { if (c.canvas === canvas || !c.canvas || !c.canvas.isConnected) c.destroy(); });
   var labels = JSON.parse(document.getElementById('rev-chart-labels').textContent);
   var values = JSON.parse(document.getElementById('rev-chart-values').textContent);
-  var fmt = function (v) { return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v; };
-  new Chart('revChart', { type: 'bar', data: { labels: labels, datasets: [{ label: 'Revenue (₫)', data: values, backgroundColor: '#7a4b2a', borderRadius: 6, maxBarThickness: 48 }] },
+  var fmt = function (v) { return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? +(v / 1e3).toFixed(1) + 'K' : v; };
+  new Chart(canvas, { type: 'bar', data: { labels: labels, datasets: [{ label: 'Revenue (₫)', data: values, backgroundColor: '#7a4b2a', borderRadius: 6, maxBarThickness: 48 }] },
     options: { animation: false, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: fmt }, grid: { color: '#eee' } }, x: { grid: { display: false } } } } });
 })();
 </script>

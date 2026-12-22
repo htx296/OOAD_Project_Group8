@@ -6,18 +6,25 @@ Targets from report §3.5:
 - 95% of requests answered in under 2.0 seconds (p95 < 2.0 s)
 - Order history (UC12) and sales report (UC15) queries under 1.0 second
 
-Usage (run against a live Gunicorn/WSGI server backed by MySQL 8 or SQLite):
+Run it only against a TEST database: the script refuses a database whose name does not contain
+"test" or "load". The server and this script must use the same database.
+
     cd ui
+    # MySQL: DB_NAME=qrcafe_loadtest     SQLite: SQLITE_PATH=load_test.sqlite3
+    python manage.py migrate && python manage.py seed_demo --password <pw> && python manage.py seed_orders
+    # start the server with the same environment, then:
+    set SPEED_CHECK_PASSWORD=<a password for the temporary load-test accounts>
     python tools/speed_check.py --base-url http://127.0.0.1:8000 --sessions 150 --rpm 300 --duration 60
 
-Optional --prepare creates up to 50 tables and seeds demo data + 30 days of sample orders
-in the configured Django database before measuring.
+The extra tables, table sessions, carts and staff accounts it creates are deleted afterwards.
+Redirects and every non-2xx answer count as errors.
 """
 from __future__ import annotations
 
 import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+import getpass
 from http.cookiejar import CookieJar
 import math
 import os
@@ -28,10 +35,28 @@ import sys
 import threading
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import HTTPCookieProcessor, Request, build_opener
+from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 
 
 UI_DIR = Path(__file__).resolve().parent.parent
+
+# Every row the script creates carries one of these marks, so cleanup can remove it.
+SESSION_PREFIX = "load_sess_"
+TABLE_PREFIX = "LOAD"
+STAFF_PREFIX = "loadtest."
+STAFF_ROLES = {"manager": "Manager", "cashier": "Cashier", "kitchen": "Kitchen", "waiter": "Waiter"}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    """A redirect (for example to the login page) must show up as an error, not be followed."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def is_test_database(db_name: str) -> bool:
+    name = Path(db_name).name.lower()
+    return "test" in name or "load" in name or "mode=memory" in name
 
 
 def setup_django() -> None:
@@ -44,76 +69,75 @@ def setup_django() -> None:
 
 
 def prepare_database(num_tables: int, num_sessions: int, password: str) -> dict:
-    """Ensure 50 tables, 150 active customer sessions, and staff sessions exist in DB."""
-    from django.core.management import call_command
+    """Add temporary tables, customer sessions and staff accounts to a seeded test database."""
     from django.db import connection
     from django.utils import timezone
 
     from management.models import MenuItem
-    from ordering.models import Order, Table, TableSession
+    from ordering.models import Table, TableSession
     from staff import auth
-    from staff.models import StaffAccount
+    from staff.models import Role, StaffAccount
 
-    if not Table.objects.exists():
-        call_command("seed_demo", password=password)
-    if not Order.objects.exists():
-        call_command("seed_orders")
+    db_name = str(connection.settings_dict.get("NAME", ""))
+    if not is_test_database(db_name):
+        raise SystemExit(f"Refusing to run: database '{db_name}' is not a test database "
+                         "(its name must contain 'test' or 'load').")
+    roles = {r.role_name: r for r in Role.objects.all()}
+    item_ids = list(MenuItem.objects.filter(is_active=True).values_list("item_id", flat=True))
+    if not item_ids or set(STAFF_ROLES.values()) - set(roles):
+        raise SystemExit("Seed the test database first: manage.py seed_demo and seed_orders.")
 
-    existing_tables = {t.table_number: t for t in Table.objects.all()}
-    for idx in range(1, num_tables + 1):
-        num = f"{idx:02d}"
-        if num not in existing_tables:
-            token = f"tok_load_{idx:02d}_{secrets.token_hex(4)}"
-            existing_tables[num] = Table.objects.create(
-                table_number=num,
-                table_token=token,
-                qr_code_url=f"http://127.0.0.1:8000/t/{token}/",
-            )
-
-    tables = list(Table.objects.order_by("table_number")[:num_tables])
+    cleanup_database()  # left over from a run that was stopped half-way
+    run = secrets.token_hex(4)
     now = timezone.now()
 
-    # Create or reuse active customer sessions for load test (tagged with load_ prefix)
-    load_sessions = list(
-        TableSession.objects.filter(table_session_id__startswith="load_sess_", is_active=True)
-        .order_by("table_session_id")[:num_sessions]
-    )
-    to_create = []
-    for i in range(len(load_sessions), num_sessions):
-        tbl = tables[i % len(tables)]
-        dev = f"load_dev_{i:04d}"
-        to_create.append(
-            TableSession(
-                table_session_id=f"load_sess_{i:04d}",
-                table=tbl,
-                is_active=True,
-                locked_by=dev,
-                started_at=now,
-                last_activity=now,
-            )
-        )
-    if to_create:
-        TableSession.objects.bulk_create(to_create)
-        load_sessions = list(
-            TableSession.objects.filter(table_session_id__startswith="load_sess_", is_active=True)
-            .order_by("table_session_id")[:num_sessions]
-        )
+    tables = list(Table.objects.order_by("table_number")[:num_tables])
+    for idx in range(len(tables) + 1, num_tables + 1):
+        token = f"tok_load_{run}_{idx:02d}"
+        tables.append(Table.objects.create(
+            table_number=f"{TABLE_PREFIX}{idx:02d}",
+            table_token=token,
+            qr_code_url=f"http://127.0.0.1:8000/t/{token}/",
+        ))
 
-    item_ids = list(MenuItem.objects.filter(is_active=True).values_list("item_id", flat=True))
+    load_sessions = [
+        TableSession(
+            table_session_id=f"{SESSION_PREFIX}{run}_{i:04d}",
+            table=tables[i % len(tables)],
+            is_active=True,
+            locked_by=f"load_dev_{i:04d}",
+            started_at=now,
+            last_activity=now,
+        )
+        for i in range(num_sessions)
+    ]
+    TableSession.objects.bulk_create(load_sessions)
+
     staff_tokens = {}
-    for username in ("manager.hoa", "cashier.minh", "kitchen.tuan", "waiter.lan"):
-        acct = StaffAccount.objects.filter(username=username, is_active=True).first()
-        if acct:
-            sess = auth.create_staff_session(acct)
-            staff_tokens[username] = sess.session_id
+    for short, role_name in STAFF_ROLES.items():
+        acct = StaffAccount(username=f"{STAFF_PREFIX}{short}", full_name=f"Load test {role_name}",
+                            role=roles[role_name])
+        acct.set_password(password)
+        acct.save()
+        staff_tokens[short] = auth.create_staff_session(acct).session_id
 
     return {
         "db_vendor": connection.vendor,
-        "db_name": str(connection.settings_dict.get("NAME", "")),
+        "db_name": db_name,
         "customer_sessions": [(s.table_session_id, s.locked_by) for s in load_sessions],
         "item_ids": item_ids,
         "staff_tokens": staff_tokens,
     }
+
+
+def cleanup_database() -> None:
+    """Delete everything prepare_database created (carts and staff sessions go with their owners)."""
+    from ordering.models import Table, TableSession
+    from staff.models import StaffAccount
+
+    TableSession.objects.filter(table_session_id__startswith=SESSION_PREFIX).delete()
+    Table.objects.filter(table_number__startswith=TABLE_PREFIX, table_token__startswith="tok_load_").delete()
+    StaffAccount.objects.filter(username__startswith=STAFF_PREFIX).delete()
 
 
 def percentile(sorted_vals: list[float], pct: float) -> float:
@@ -145,11 +169,11 @@ def run_benchmark(
         ("customer_cart", "customer", "/cart/"),
         ("customer_status", "customer", "/order/status/"),
         ("customer_status", "customer", "/order/status/"),
-        ("kitchen_queue", "kitchen.tuan", "/staff/kitchen/queue/list/"),
-        ("cashier_body", "cashier.minh", "/staff/cashier/body/"),
-        ("uc12_history", "cashier.minh", "/staff/history/"),
-        ("uc15_reports_7d", "manager.hoa", "/staff/manage/reports/data/?preset=7"),
-        ("uc15_reports_30d", "manager.hoa", "/staff/manage/reports/data/?preset=30"),
+        ("kitchen_queue", "kitchen", "/staff/kitchen/queue/list/"),
+        ("cashier_body", "cashier", "/staff/cashier/body/"),
+        ("uc12_history", "cashier", "/staff/history/"),
+        ("uc15_reports_7d", "manager", "/staff/manage/reports/data/?preset=7"),
+        ("uc15_reports_30d", "manager", "/staff/manage/reports/data/?preset=30"),
     ]
 
     interval = 60.0 / max(1, rpm)
@@ -175,7 +199,7 @@ def run_benchmark(
             tok = staff_tokens.get(actor, "")
             headers["Cookie"] = f"staff_session_token={tok}"
 
-        opener = build_opener(HTTPCookieProcessor(CookieJar()))
+        opener = build_opener(HTTPCookieProcessor(CookieJar()), NoRedirect())
         req = Request(base + path, headers=headers, method="GET")
         t0 = time.perf_counter()
         code = 0
@@ -184,15 +208,16 @@ def run_benchmark(
             with opener.open(req, timeout=10) as resp:
                 resp.read()
                 code = resp.status
-        except HTTPError as exc:
+        except HTTPError as exc:  # 3xx (not followed), 4xx and 5xx
             code = exc.code
-            if code >= 500:
-                err_msg = f"{ep_name} HTTP {code}"
+            err_msg = f"{ep_name} HTTP {code}"
         except URLError as exc:
             err_msg = f"{ep_name} URLError: {exc.reason}"
         except Exception as exc:
             err_msg = f"{ep_name} {type(exc).__name__}: {exc}"
         elapsed = time.perf_counter() - t0
+        if err_msg is None and not 200 <= code < 300:
+            err_msg = f"{ep_name} HTTP {code}"
 
         with lock:
             latencies_all.append(elapsed)
@@ -246,7 +271,8 @@ def run_benchmark(
         "p99_ms": round(p99 * 1000, 1),
         "max_ms": round(max_lat * 1000, 1),
         "per_endpoint": per_ep,
-        "pass_p95": p95 < 2.0 and len(errors) == 0,
+        "pass_p95": p95 < 2.0 and len(errors) == 0 and all(
+            m["p95_ms"] < 1000 for ep, m in per_ep.items() if ep.startswith(("uc12_", "uc15_"))),
     }
 
 
@@ -258,16 +284,23 @@ def main() -> int:
     parser.add_argument("--rpm", type=int, default=300, help="Target requests per minute (default 300)")
     parser.add_argument("--duration", type=int, default=60, help="Duration in seconds (default 60)")
     parser.add_argument("--concurrency", type=int, default=30, help="Worker thread pool size (default 30)")
-    parser.add_argument("--seed-password", default="load-test-pass-123", help="Password if seed_demo is needed")
     args = parser.parse_args()
+    password = os.environ.get("SPEED_CHECK_PASSWORD") or getpass.getpass("Password for the temporary load-test accounts: ")
+    if len(password) < 8:
+        parser.error("the password must have at least 8 characters")
 
     setup_django()
-    prep = prepare_database(args.tables, args.sessions, args.seed_password)
-    print(
-        f"Prepared DB={prep['db_vendor']} ({prep['db_name']}), "
-        f"sessions={len(prep['customer_sessions'])}, target={args.rpm} rpm for {args.duration}s..."
-    )
-    res = run_benchmark(args.base_url, prep, args.rpm, args.duration, args.concurrency)
+    try:
+        prep = prepare_database(args.tables, args.sessions, password)
+        print(
+            f"Prepared DB={prep['db_vendor']} ({prep['db_name']}), "
+            f"sessions={len(prep['customer_sessions'])}, target={args.rpm} rpm for {args.duration}s..."
+        )
+        res = run_benchmark(args.base_url, prep, args.rpm, args.duration, args.concurrency)
+    finally:
+        from django.db import connection
+        if is_test_database(str(connection.settings_dict.get("NAME", ""))):
+            cleanup_database()
 
     print("\n=== SPEED CHECK SUMMARY ===")
     print(f"Database      : {res['db_vendor']}")
@@ -281,7 +314,7 @@ def main() -> int:
     print("\nPer-endpoint latency (ms):")
     for ep, m in res["per_endpoint"].items():
         print(f"  {ep:<18} n={m['count']:<4} p50={m['p50_ms']:<7} p95={m['p95_ms']:<7} max={m['max_ms']}")
-    print("\nResult (§3.5 target: p95 < 2000 ms, 0 errors):", "PASS" if res["pass_p95"] else "FAIL")
+    print("\nResult (§3.5 target: p95 < 2000 ms, UC12/UC15 < 1000 ms, 0 errors):", "PASS" if res["pass_p95"] else "FAIL")
     if res["sample_errors"]:
         print("Sample errors:", res["sample_errors"])
     return 0 if res["pass_p95"] else 1

@@ -18,6 +18,12 @@ PRESETS = [
 ]
 _PRESET_DAYS = {"today": 0, "7": 6, "30": 29}
 
+# Limits of a custom period: one bar per day is drawn, and date arithmetic must not overflow.
+MIN_REPORT_DATE = date(2000, 1, 1)
+MAX_REPORT_DATE = date(2100, 12, 31)
+MAX_RANGE_DAYS = 366
+TOP_ITEMS_LIMIT = 5
+
 STATUS_ORDER = [
     OrderStatus.PENDING,
     OrderStatus.AWAITING_PAYMENT,
@@ -86,14 +92,23 @@ def parse_date_range(params, today: date | None = None) -> DateRangeResult:
                 to_raw=raw_to,
                 error="Invalid date format. Please select valid start and end dates.",
             )
-        if start_date > end_date:
+        if start_date < MIN_REPORT_DATE or end_date > MAX_REPORT_DATE:
+            error = (f"Dates must be between {MIN_REPORT_DATE:%d/%m/%Y} and {MAX_REPORT_DATE:%d/%m/%Y}. "
+                     "Please select a valid period.")
+        elif start_date > end_date:
+            error = "Start date must be on or before end date. Please select a valid period."
+        elif (end_date - start_date).days + 1 > MAX_RANGE_DAYS:
+            error = f"The period can be at most {MAX_RANGE_DAYS} days. Please select a shorter period."
+        else:
+            error = None
+        if error:
             return DateRangeResult(
                 preset="custom",
                 start_date=None,
                 end_date=None,
                 from_raw=raw_from,
                 to_raw=raw_to,
-                error="Start date must be on or before end date. Please select a valid period.",
+                error=error,
             )
         return DateRangeResult(
             preset="custom",
@@ -174,22 +189,24 @@ def generate_sales_report(start_date: date, end_date: date) -> dict:
     labels = [day.strftime(label_fmt) for day in daily_map]
     values = [_to_chart_number(amount) for amount in daily_map.values()]
 
-    # 3. Top-selling items (Success payments only, ranked by quantity sold)
+    # 3. Top-selling items (Success payments only, ranked by quantity sold).
+    # Grouped by menu item, so a renamed item stays one row under its latest name in the period.
+    sold = OrderItem.objects.filter(
+        order__created_at__gte=start_dt,
+        order__created_at__lt=end_dt,
+        order__payment__status=PaymentStatus.SUCCESS,
+    ).exclude(order__status__in=[OrderStatus.REJECTED, OrderStatus.CANCELLED])
     top_rows = list(
-        OrderItem.objects.filter(
-            order__created_at__gte=start_dt,
-            order__created_at__lt=end_dt,
-            order__payment__status=PaymentStatus.SUCCESS,
-        )
-        .exclude(order__status__in=[OrderStatus.REJECTED, OrderStatus.CANCELLED])
-        .values("item_name_snapshot")
+        sold.values("item_id")
         .annotate(qty=Sum("quantity"), revenue=Sum("subtotal"))
-        .order_by("-qty", "-revenue", "item_name_snapshot")
+        .order_by("-qty", "-revenue", "item_id")[:TOP_ITEMS_LIMIT]
     )
     max_qty = top_rows[0]["qty"] if top_rows else 1
     top = [
         {
-            "name": row["item_name_snapshot"],
+            "name": sold.filter(item_id=row["item_id"])
+            .order_by("-order__created_at", "-order_item_id")
+            .values_list("item_name_snapshot", flat=True)[0],
             "qty": row["qty"] or 0,
             "revenue": row["revenue"] or ZERO_AMOUNT,
             "pct": round((row["qty"] or 0) * 100 / max_qty) if max_qty else 0,

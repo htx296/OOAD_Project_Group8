@@ -1,10 +1,16 @@
 """Tests for UC15 Generate Sales Report (service, views, templates, RBAC)."""
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
 from io import StringIO
 import secrets
+import threading
+from unittest import mock
 
+from django.conf import settings
 from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -470,3 +476,89 @@ class SalesReportTests(TestCase):
         self.assertEqual(sum(n for _, n in resp.context["by_status"]), expected_orders)
         self.assertEqual(sum(resp.context["values"]), int(expected_revenue))
         self.assertContains(resp, "Orders by Status")
+
+    def test_date_range_outside_limits_shows_message(self):
+        self.client.cookies[auth.SESSION_COOKIE_NAME] = auth.create_staff_session(self.manager).session_id
+        for query in ("from=2026-01-01&to=9999-12-31", "from=0001-01-01&to=2026-01-01",
+                      "from=2024-01-01&to=2026-01-01"):
+            resp = self.client.get(reverse("management:reports_partial") + "?" + query)
+            self.assertEqual(resp.status_code, 200, query)
+            self.assertTrue(resp.context["error"], query)
+        ok = parse_date_range({"from": "2024-01-01", "to": "2024-12-31"})  # 366 days
+        self.assertIsNone(ok.error)
+
+    def test_chart_canvas_has_no_id(self):
+        self.client.cookies[auth.SESSION_COOKIE_NAME] = auth.create_staff_session(self.manager).session_id
+        resp = self.client.get(reverse("management:reports_partial") + "?preset=7")
+        self.assertContains(resp, "<canvas data-rev-chart")
+        self.assertNotContains(resp, 'id="revChart"')
+
+    def test_top_items_are_limited_to_five_and_renamed_item_is_one_row(self):
+        category = Category.objects.create(name="Limit")
+        items = [MenuItem.objects.create(category=category, name=f"Item {i}", price=Decimal("1000"))
+                 for i in range(7)]
+        session = TableSession.objects.create(table_session_id="limit-session", table=self.table)
+
+        def paid_order(key, lines):
+            order = Order.objects.create(table=self.table, table_session=session, request_id=key,
+                                         status=OrderStatus.SERVED, total_amount=Decimal("1000"))
+            for item, name, qty in lines:
+                OrderItem.objects.create(order=order, item=item, item_name_snapshot=name, quantity=qty,
+                                         unit_price_snapshot=Decimal("1000"), subtotal=Decimal("1000") * qty)
+            Payment.objects.create(order=order, method=PaymentMethod.CASH, amount=order.total_amount,
+                                   status=PaymentStatus.SUCCESS)
+
+        paid_order("limit-1", [(item, item.name, i + 1) for i, item in enumerate(items)])
+        paid_order("limit-2", [(items[6], "Item 6 renamed", 1)])
+        today = timezone.localdate()
+        report = generate_sales_report(today, today)
+        self.assertEqual(len(report["top"]), 5)
+        self.assertEqual(report["top"][0]["name"], "Item 6 renamed")
+        self.assertEqual(report["top"][0]["qty"], 8)
+
+
+class SpeedCheckTests(TestCase):
+    """tools/speed_check.py: refuses real databases, cleans up, and counts redirects as errors."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        spec = importlib.util.spec_from_file_location("speed_check", settings.BASE_DIR / "tools" / "speed_check.py")
+        cls.speed = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.speed)
+
+    def test_only_test_databases_are_accepted(self):
+        self.assertFalse(self.speed.is_test_database("qrcafe"))
+        self.assertFalse(self.speed.is_test_database(r"C:\test\db.sqlite3"))
+        self.assertTrue(self.speed.is_test_database("qrcafe_loadtest"))
+        with mock.patch.dict(connection.settings_dict, {"NAME": "qrcafe"}):
+            with self.assertRaises(SystemExit):
+                self.speed.prepare_database(1, 1, "some-password")
+
+    def test_prepare_twice_then_cleanup_leaves_nothing(self):
+        call_command("seed_demo", password="some-password", stdout=StringIO())
+        before = (Table.objects.count(), TableSession.objects.count(), StaffAccount.objects.count())
+        with mock.patch.dict(connection.settings_dict, {"NAME": "qrcafe_test"}):
+            self.speed.prepare_database(len_tables := before[0] + 2, 5, "some-password")
+            prep = self.speed.prepare_database(len_tables, 5, "some-password")
+        self.assertEqual(len(prep["customer_sessions"]), 5)
+        self.speed.cleanup_database()
+        self.assertEqual((Table.objects.count(), TableSession.objects.count(), StaffAccount.objects.count()), before)
+
+    def test_redirect_and_client_error_are_failures(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302 if "menu" in self.path else 404)
+                self.send_header("Location", "/ok/")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        prep = {"db_vendor": "sqlite", "customer_sessions": [("s", "d")], "item_ids": [1], "staff_tokens": {}}
+        res = self.speed.run_benchmark(f"http://127.0.0.1:{server.server_port}", prep, 600, 1, 2)
+        self.assertEqual(res["errors"], res["requests"])
+        self.assertFalse(res["pass_p95"])
