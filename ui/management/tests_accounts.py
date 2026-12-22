@@ -44,6 +44,17 @@ class StaffAccountTests(TestCase):
     def toggle(self, acct, to):
         return self.client.post(reverse("management:account_toggle", args=[acct.pk]), {"to": to}, HTTP_HX_REQUEST="true")
 
+    def test_toggle_without_a_state_changes_nothing(self):
+        for to in ("", "yes"):
+            with self.subTest(to=to):
+                self.assertEqual(self.toggle(self.lan, to).status_code, 400)
+                self.lan.refresh_from_db()
+                self.assertTrue(self.lan.is_active)
+
+    def test_every_role_gets_the_menu_numbers(self):
+        response = self.lan_client().get(reverse("staff:nav_badges"), HTTP_HX_REQUEST="true")
+        self.assertContains(response, 'id="badge-side-tasks"')
+
     # ---------- access and list
     def test_non_manager_is_denied(self):
         c = self.lan_client()

@@ -5,7 +5,8 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from ordering.models import Order, OrderStatus, ServiceEvent
+from ordering.models import Order, OrderStatus, ServiceEvent, Table
+from ordering.services import active_visit_ids, visit_is_active
 from staff.services.common import _serialize_order_for_staff
 from staff.services.waiter import assign_waiter_if_unassigned
 
@@ -19,20 +20,34 @@ def get_pending_orders() -> list[dict]:
         .filter(status=OrderStatus.PENDING)
         .order_by("created_at", "order_id")
     )
-    return [_serialize_order_for_staff(order) for order in qs]
+    # A card of an ended visit cannot be confirmed (see confirm_order), so it says so.
+    orders = list(qs)
+    active = active_visit_ids([order.table_session_id for order in orders])
+    return [
+        {**_serialize_order_for_staff(order), "visit_ended": order.table_session_id not in active}
+        for order in orders
+    ]
 
 
 def confirm_order(order_id: int) -> tuple[bool, str]:
-    now = timezone.now()
-    deadline = now + timedelta(minutes=settings.PAYMENT_WINDOW_MINUTES)
-    updated = Order.objects.filter(
-        order_id=order_id,
-        status=OrderStatus.PENDING,
-    ).update(
-        status=OrderStatus.AWAITING_PAYMENT,
-        confirmed_at=now,
-        payment_deadline=deadline,
-    )
+    """UC07: Pending → Awaiting Payment, only while the customer's visit is still active."""
+    pending = Order.objects.filter(order_id=order_id, status=OrderStatus.PENDING)
+    ids = pending.values_list("table_id", "table_session_id").first()
+    if not ids:
+        return False, f"Order #{order_id} was already processed."
+    table_id, session_id = ids
+    with transaction.atomic():
+        # Lock the table first, like submit_order and Release table: the visit cannot end while we confirm.
+        Table.objects.select_for_update().get(pk=table_id)
+        if not visit_is_active(session_id):
+            return False, (f"Order #{order_id} cannot be confirmed: that table visit has ended, "
+                           "so the customer cannot pay. Please reject it.")
+        now = timezone.now()
+        updated = pending.update(
+            status=OrderStatus.AWAITING_PAYMENT,
+            confirmed_at=now,
+            payment_deadline=now + timedelta(minutes=settings.PAYMENT_WINDOW_MINUTES),
+        )
     if updated == 0:
         return False, f"Order #{order_id} was already processed."
     return True, f"Order #{order_id} confirmed — customer can now pay."
@@ -42,6 +57,9 @@ def reject_order(order_id: int, reason: str) -> tuple[bool, str]:
     # A form sends a line break as CR LF; the textarea's maxlength counts it as one character.
     reason = (reason or "").replace("\r\n", "\n").strip()  # "   " counts as empty
     if not reason:
+        session_id = Order.objects.filter(order_id=order_id).values_list("table_session_id", flat=True).first()
+        if session_id and not visit_is_active(session_id):
+            return False, "Enter a reason before rejecting."
         return False, "Enter a reason before rejecting — the customer sees it on their order status page."
     if len(reason) > MAX_REASON_LENGTH:
         return False, f"The reason is too long ({len(reason)} characters). Maximum is {MAX_REASON_LENGTH}."
@@ -57,6 +75,9 @@ def reject_order(order_id: int, reason: str) -> tuple[bool, str]:
     )
     if updated == 0:
         return False, f"Order #{order_id} was already processed."
+    session_id = Order.objects.values_list("table_session_id", flat=True).get(order_id=order_id)
+    if not visit_is_active(session_id):
+        return True, f"Order #{order_id} rejected. That table visit has ended, so the customer cannot see the reason."
     return True, f"Order #{order_id} rejected — the customer can see the reason."
 
 

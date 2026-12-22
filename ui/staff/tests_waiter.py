@@ -428,3 +428,72 @@ class WaiterScreenAndAuthorizationTests(WaiterTestBase):
         self._make_staff("cashier.minh", "Tran Van Minh", role=self.cashier_role)
         client = self._login("cashier.minh")
         self.assertEqual(client.get(reverse("staff:waiter_tasks")).status_code, 403)
+
+
+class ReLoginSameDeviceTests(WaiterTestBase):
+    """A login ends the session that this browser already had (its cookie is replaced)."""
+
+    def _post_login(self, client, username, password=None):
+        return client.post(reverse("staff:login"), {"username": username, "password": password or self.PASSWORD})
+
+    def _token(self, client):
+        return client.cookies["staff_session_token"].value
+
+    def _is_valid(self, token):
+        return StaffSession.objects.get(session_id=token).is_valid
+
+    def test_same_waiter_signs_in_again_keeps_tasks_and_one_logout_is_enough(self):
+        client = Client()
+        self._post_login(client, "waiter.lan")
+        first = self._token(client)
+        self._sign_in(self.khoa)
+        order = self._assigned_order(self.lan)
+        assigned_at = ServiceEvent.objects.get(order=order).assigned_at
+
+        self._post_login(client, "waiter.lan")
+
+        self.assertFalse(self._is_valid(first))
+        self.assertTrue(self._is_valid(self._token(client)))
+        event = ServiceEvent.objects.get(order=order)
+        self.assertEqual((event.waiter, event.assigned_at), (self.lan, assigned_at))
+
+        client.post(reverse("staff:logout"))
+        self.assertFalse(StaffSession.objects.filter(staff=self.lan, is_valid=True).exists())
+        self.assertEqual(self._waiter_of(order), self.khoa)
+
+    def test_another_person_signs_in_and_previous_tasks_are_reassigned(self):
+        client = Client()
+        self._post_login(client, "waiter.lan")
+        first = self._token(client)
+        order = self._assigned_order(self.lan)
+
+        self._post_login(client, "waiter.khoa")
+
+        self.assertFalse(self._is_valid(first))
+        self.assertEqual(self._waiter_of(order), self.khoa)
+
+    def test_failed_login_ends_nothing(self):
+        client = Client()
+        self._post_login(client, "waiter.lan")
+        first = self._token(client)
+        self._sign_in(self.khoa)
+        order = self._assigned_order(self.lan)
+
+        self._post_login(client, "waiter.khoa", "wrong-password")
+
+        self.assertTrue(self._is_valid(first))
+        self.assertEqual(self._token(client), first)
+        self.assertEqual(self._waiter_of(order), self.lan)
+
+    def test_sessions_on_other_devices_stay_valid(self):
+        phone, tablet = Client(), Client()
+        self._post_login(phone, "waiter.lan")
+        self._post_login(tablet, "waiter.lan")
+        phone_token = self._token(phone)
+        order = self._assigned_order(self.lan)
+
+        self._post_login(tablet, "waiter.lan")
+        self._post_login(tablet, "waiter.khoa")
+
+        self.assertTrue(self._is_valid(phone_token))
+        self.assertEqual(self._waiter_of(order), self.lan)

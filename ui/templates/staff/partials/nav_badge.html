@@ -1,0 +1,2 @@
+{# One number in the staff menu. Always in the page (hidden at zero) so nav_badges can swap it. #}
+<span id="badge-{{ where }}-{{ item.key }}" class="badge rounded-pill text-bg-warning tnum{% if where != "bottom" %} ms-auto{% endif %}{% if not item.badge %} d-none{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>{{ item.badge|default_if_none:"" }}{% if where == "bottom" %}<span class="visually-hidden"> pending</span>{% endif %}</span>

@@ -2,16 +2,19 @@
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
+import threading
+from unittest import skipUnless
 from unittest import mock
 
 from django.core.management import call_command
-from django.test import Client, TestCase
+from django.db import connection, connections
+from django.test import Client, TestCase, TransactionTestCase
 from django.utils import timezone
 
 from management.models import Category, MenuItem
 from ordering import services as svc
 from ordering.management.commands import run_jobs
-from ordering.models import CartItem, Order, Payment, Table, TableSession
+from ordering.models import Cart, CartItem, Order, Payment, Table, TableSession
 
 
 class CustomerCase(TestCase):
@@ -243,3 +246,293 @@ class ReportFixTests(CustomerCase):
     def test_scanning_does_not_mark_the_table_occupied(self):
         self.table.refresh_from_db()
         self.assertEqual(self.table.status, "Available")
+
+
+class ItemPageAddTests(CustomerCase):
+    """The item page posts a plain form (no HTMX): the result must still be told to the customer."""
+
+    def add(self, quantity=1, **headers):
+        return self.client.post(f"/cart/add/{self.item.pk}/", {"quantity": quantity}, follow=not headers, **headers)
+
+    def test_sold_out_item_says_so_on_the_item_page(self):
+        MenuItem.objects.filter(pk=self.item.pk).update(is_available=False)
+        response = self.add()
+        self.assertRedirects(response, f"/menu/item/{self.item.pk}/")
+        self.assertContains(response, "Item is sold out or unavailable")
+        self.assertContains(response, "alert-danger")
+        self.assertFalse(CartItem.objects.exists())
+
+    def test_hidden_item_says_so_on_the_menu(self):
+        MenuItem.objects.filter(pk=self.item.pk).update(is_active=False)
+        response = self.add()
+        self.assertRedirects(response, "/menu/")
+        self.assertContains(response, "Item is sold out or unavailable")
+
+    def test_success_goes_to_the_menu_and_says_what_was_added_once(self):
+        response = self.add(2)
+        self.assertRedirects(response, "/menu/")
+        self.assertContains(response, "Added 2 × Latte")
+        self.assertNotContains(self.client.get("/menu/"), "Added 2 × Latte")
+
+    def test_message_is_truthful_at_the_line_limit(self):
+        self.add(15)
+        self.assertContains(self.add(15), "Added only 5 × Latte: the limit is 20 per cart line.")
+        self.assertEqual(CartItem.objects.get().quantity, 20)
+        full = self.add(1, HTTP_HX_REQUEST="true")
+        self.assertContains(full, "Latte is already at the limit of 20 in your cart. Nothing was added.")
+        self.assertEqual(CartItem.objects.get().quantity, 20)
+
+
+class SecondTableTests(CustomerCase):
+    """A phone that obtains another table gives up only visits without any order."""
+
+    def setUp(self):
+        super().setUp()
+        self.second = Table.objects.create(table_number="02", table_token="token-two", qr_code_url="x")
+
+    def test_visit_without_orders_is_ended_and_the_table_freed(self):
+        Table.objects.filter(pk=self.table.pk).update(status="Occupied")
+        self.client.post(f"/cart/add/{self.item.pk}/", {"quantity": 1})
+        self.client.get("/t/token-two/")
+        self.visit.refresh_from_db()
+        self.table.refresh_from_db()
+        self.assertFalse(self.visit.is_active)
+        self.assertIsNone(self.visit.locked_by)
+        self.assertIsNotNone(self.visit.ended_at)
+        self.assertEqual(self.table.status, "Available")
+        self.assertTrue(TableSession.objects.get(table=self.second).is_active)
+        self.assertRedirects(Client().get("/t/token-one/"), "/contact/")
+
+    def test_visit_with_an_order_of_any_status_stays_locked(self):
+        for status in ("Pending", "Rejected", "Cancelled", "Served"):
+            with self.subTest(status=status):
+                Order.objects.all().delete()
+                TableSession.objects.filter(table=self.second).update(is_active=False, locked_by=None)
+                self.make_order(status)
+                self.client.get("/t/token-two/")
+                self.visit.refresh_from_db()
+                self.assertTrue(self.visit.is_active)
+                self.assertTrue(Client().get("/t/token-one/").url.startswith("/table-in-use/"))
+
+    def test_nothing_is_ended_when_the_new_table_is_not_obtained(self):
+        Client().get("/t/token-two/")
+        self.assertTrue(self.client.get("/t/token-two/").url.startswith("/table-in-use/"))
+        self.visit.refresh_from_db()
+        self.assertTrue(self.visit.is_active)
+
+    def test_scanning_a_table_already_held_also_ends_the_visit_without_orders(self):
+        self.make_order("Pending")
+        self.client.get("/t/token-two/")  # holds both: the first visit has an order
+        self.client.get("/t/token-one/")  # resumes the first: the second has no order
+        second = TableSession.objects.get(table=self.second)
+        self.assertFalse(second.is_active)
+        self.assertIsNone(second.locked_by)
+        self.visit.refresh_from_db()
+        self.assertTrue(self.visit.is_active)
+        self.assertRedirects(Client().get("/t/token-two/"), "/contact/")
+
+    def test_another_phone_is_not_affected(self):
+        Client().get("/t/token-two/")
+        self.visit.refresh_from_db()
+        self.assertTrue(self.visit.is_active)
+
+
+@skipUnless(connection.vendor == "mysql", "needs real concurrent transactions (MySQL)")
+class SamePhoneScansAtOnceTests(TransactionTestCase):
+    def test_two_scans_at_the_same_moment_leave_one_table_held(self):
+        tables = [
+            Table.objects.create(table_number=n, table_token=f"tok_race_{n}", qr_code_url=f"http://x/t/{n}/")
+            for n in ("71", "72")
+        ]
+        for attempt in range(20):
+            device, barrier, errors = f"race-device-{attempt}", threading.Barrier(2), []
+
+            def scan(token):
+                try:
+                    connections["default"].ensure_connection()
+                    barrier.wait()
+                    svc.acquire_table_lock(device, token)
+                except Exception as exc:  # noqa: BLE001 - reported below, a thread cannot fail the test itself
+                    errors.append(exc)
+                finally:
+                    connections["default"].close()
+
+            threads = [threading.Thread(target=scan, args=(t.table_token,)) for t in tables]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+            self.assertEqual(errors, [])
+            self.assertEqual(TableSession.objects.filter(locked_by=device, is_active=True).count(), 1)
+            TableSession.objects.update(is_active=False, locked_by=None)  # free both tables for the next try
+
+
+class HeldTableNoticeTests(CustomerCase):
+    """A phone that left an order at one table and scanned another is told, and can go back."""
+
+    NOTICE = "You still have an order at Table&nbsp;01"
+
+    def setUp(self):
+        super().setUp()
+        Table.objects.create(table_number="02", table_token="token-two", qr_code_url="x")
+        self.order = self.make_order()
+        self.client.get("/t/token-two/")
+
+    def test_customer_pages_show_the_notice_with_a_link_back(self):
+        for url in ("/contact/", "/menu/", "/order/status/", "/cart/", f"/menu/item/{self.item.pk}/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, self.NOTICE)
+                self.assertContains(response, 'href="/t/token-one/"')
+                self.assertContains(response, "Going back empties the cart at Table&nbsp;02.")
+
+    def test_the_link_resumes_the_old_visit(self):
+        self.assertRedirects(self.client.get("/t/token-one/"), "/menu/")
+        self.assertContains(self.client.get("/order/status/"), f"Order #{self.order.pk}")
+        self.assertNotContains(self.client.get("/menu/"), "You still have an order")
+
+    def test_no_cart_warning_when_the_new_table_has_an_order_too(self):
+        second = TableSession.objects.get(table__table_number="02")
+        Order.objects.create(table=second.table, table_session=second, request_id="x2", total_amount=40000)
+        response = self.client.get("/menu/")
+        self.assertContains(response, self.NOTICE)
+        self.assertNotContains(response, "empties the cart")
+
+    def test_no_notice_once_the_old_visit_is_released_or_idle(self):
+        self.idle(hours=3)
+        self.assertNotContains(self.client.get("/menu/"), self.NOTICE)
+        TableSession.objects.filter(pk=self.visit.pk).update(is_active=False, locked_by=None,
+                                                             last_activity=timezone.now())
+        self.assertNotContains(self.client.get("/menu/"), self.NOTICE)
+
+    def test_another_phone_sees_nothing(self):
+        Table.objects.create(table_number="03", table_token="token-three", qr_code_url="x")
+        other = Client()
+        other.get("/t/token-three/")
+        response = other.get("/menu/")
+        self.assertNotContains(response, "You still have an order")
+        self.assertNotContains(response, "token-one")
+
+    def test_old_tracker_tab_is_sent_to_my_orders(self):
+        response = self.client.get(f"/order/{self.order.pk}/status/tracker/", HTTP_HX_REQUEST="true")
+        self.assertEqual((response.status_code, response.get("HX-Redirect")), (204, "/order/status/"))
+
+    def test_old_order_pages_lead_to_my_orders(self):
+        for url in (f"/order/{self.order.pk}/pay/", f"/order/{self.order.pk}/status/"):
+            with self.subTest(url=url):
+                self.assertRedirects(self.client.get(url), "/order/status/")
+
+    def test_another_phones_order_pages_stay_404(self):
+        Table.objects.create(table_number="03", table_token="token-three", qr_code_url="x")
+        other = Client()
+        other.get("/t/token-three/")
+        for url in (f"/order/{self.order.pk}/pay/", f"/order/{self.order.pk}/status/"):
+            with self.subTest(url=url):
+                self.assertEqual(other.get(url).status_code, 404)
+
+
+class RefusedAddTests(CustomerCase):
+    def fill_line(self, note=""):
+        self.client.post(f"/cart/add/{self.item.pk}/", {"quantity": 20, "note": note})
+
+    def test_item_page_keeps_the_quantity_and_note(self):
+        self.fill_line("less ice")
+        response = self.client.post(f"/cart/add/{self.item.pk}/", {"quantity": 3, "note": "less ice"}, follow=True)
+        self.assertContains(response, "Nothing was added.")
+        self.assertEqual((response.context["qty"], response.context["note"]), (3, "less ice"))
+        self.assertContains(response, ">less ice</textarea>")
+
+    def test_menu_button_shows_an_error_message_not_the_success_tick(self):
+        self.fill_line()
+        response = self.client.post(f"/cart/add/{self.item.pk}/", HTTP_HX_REQUEST="true")
+        self.assertContains(response, "app-toast error")
+        self.assertNotContains(response, "bi-check-circle-fill")
+
+    def test_menu_button_keeps_the_tick_when_something_was_added(self):
+        response = self.client.post(f"/cart/add/{self.item.pk}/", HTTP_HX_REQUEST="true")
+        self.assertContains(response, "bi-check-circle-fill")
+        self.assertNotContains(response, "app-toast error")
+
+
+@skipUnless(connection.vendor == "mysql", "needs real concurrent transactions (MySQL)")
+class SameCartWritesAtOnceTests(TransactionTestCase):
+    """Taps that arrive together change one cart one after another."""
+
+    ATTEMPTS = 10
+
+    def setUp(self):
+        table = Table.objects.create(table_number="81", table_token="tok_cart_race", qr_code_url="x")
+        self.visit = TableSession.objects.create(table_session_id="cart-race", table=table)
+        self.item = MenuItem.objects.create(
+            category=Category.objects.create(name="Coffee"), name="Latte", price=Decimal("40000"))
+        self.cart = Cart.objects.create(table_session=self.visit)
+
+    def at_once(self, *calls):
+        barrier, errors = threading.Barrier(len(calls)), []
+
+        def run(call):
+            try:
+                connections["default"].ensure_connection()
+                barrier.wait()
+                call()
+            except Exception as exc:  # noqa: BLE001 - reported below, a thread cannot fail the test itself
+                errors.append(exc)
+            finally:
+                connections["default"].close()
+
+        threads = [threading.Thread(target=run, args=(call,)) for call in calls]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+
+    def add(self, qty):
+        return lambda: svc.add_to_cart(self.visit, self.item.pk, qty, "")
+
+    def quantities(self):
+        return list(CartItem.objects.values_list("quantity", flat=True))
+
+    def empty_the_cart(self):
+        CartItem.objects.all().delete()
+
+    def test_same_adds_make_one_line_with_every_cup(self):
+        for _ in range(self.ATTEMPTS):
+            self.empty_the_cart()
+            self.at_once(*[self.add(2)] * 4)
+            self.assertEqual(self.quantities(), [8])
+
+    def test_first_adds_of_a_visit_create_one_cart(self):
+        for _ in range(self.ATTEMPTS):
+            Cart.objects.all().delete()
+            self.at_once(*[self.add(2)] * 4)
+            self.assertEqual(self.quantities(), [8])
+
+    def test_adds_together_stay_within_the_line_limit(self):
+        for _ in range(self.ATTEMPTS):
+            self.empty_the_cart()
+            self.at_once(*[self.add(15)] * 4)
+            self.assertEqual(self.quantities(), [20])
+
+    def test_plus_taps_and_an_add_are_all_counted(self):
+        for _ in range(self.ATTEMPTS):
+            self.empty_the_cart()
+            self.add(1)()
+            line = CartItem.objects.get()
+            plus = lambda: svc.update_cart_item(self.visit, line.pk, delta=1)
+            self.at_once(plus, plus, plus, self.add(1))
+            self.assertEqual(self.quantities(), [5])
+
+    def test_remove_during_other_changes_raises_no_error(self):
+        for _ in range(self.ATTEMPTS):
+            self.empty_the_cart()
+            self.add(1)()
+            line = CartItem.objects.get()
+            self.at_once(
+                lambda: svc.remove_cart_item(self.visit, line.pk),
+                lambda: svc.update_cart_item(self.visit, line.pk, delta=1),
+                self.add(1), self.add(1),
+            )
+            # Adds before the removal go with the old line; adds after it start a new one.
+            self.assertIn(self.quantities(), ([], [1], [2]))

@@ -14,7 +14,7 @@
       <tbody>
         {% for o in cash_orders %}
         <tr>
-          <td class="cell-main" data-label="Table"><span class="table-number fs-4 d-none d-md-inline">{{ o.table }}</span><span class="d-md-none fw-bold tnum">Table {{ o.table }} · #{{ o.id }}</span></td>
+          <td class="cell-main" data-label="Table"><span class="table-number fs-4 d-none d-md-inline">{{ o.table }}</span><span class="d-md-none fw-bold tnum">Table {{ o.table }} · #{{ o.id }}</span>{% if o.visit_ended %}<span class="badge text-bg-warning d-block mt-1" title="The table was released or left idle. Check that the customer is at the counter."><i class="bi bi-door-closed" aria-hidden="true"></i> Visit ended</span>{% endif %}</td>
           <td class="fw-semibold d-none d-md-table-cell">#{{ o.id }}</td>
           <td class="text-body-secondary small" style="max-width:220px" data-label="Items"><span class="clamp-2">{{ o.summary }}</span></td>
           <td class="text-end price" data-label="Amount">{{ o.total|vnd }}</td>

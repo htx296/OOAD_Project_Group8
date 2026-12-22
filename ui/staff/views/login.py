@@ -31,6 +31,9 @@ def login(request):
         )
         if acct and password and acct.check_password(password):
             sess = create_staff_session(acct)
+            # End the session this browser had: its cookie is replaced below, so nobody could log it out.
+            # After the new one exists, so the same Waiter keeps their tasks.
+            invalidate_staff_session(request.COOKIES.get(SESSION_COOKIE_NAME))
             role_name = acct.role.role_name
             if role_name == "Waiter":
                 retry_waiting_orders()  # UC10: waiting orders are assigned now, not at the next retry

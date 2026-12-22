@@ -1,13 +1,12 @@
 """Cashier rules: cash payments (UC11)."""
 from datetime import datetime, time, timedelta
 
-from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
 from ordering.models import Order, OrderStatus, Payment, PaymentMethod, PaymentStatus, Table
-from ordering.services import expire_unpaid_orders
+from ordering.services import active_visit_ids, expire_unpaid_orders
 from staff.models import StaffAccount
 from staff.services.common import ZERO_AMOUNT, _serialize_order_for_staff
 
@@ -49,7 +48,14 @@ def get_cashier_context(q: str = "") -> dict:
         .filter(status=OrderStatus.AWAITING_PAYMENT, payment__method=PaymentMethod.CASH)
         .order_by("payment_deadline", "order_id")
     )
-    all_cash = [_serialize_order_for_staff(order) for order in qs]
+    orders = list(qs)
+    # A released table does not cancel its cash order: the customer may be at the counter, so say it and let the
+    # Cashier decide.
+    active = active_visit_ids([order.table_session_id for order in orders])
+    all_cash = [
+        {**_serialize_order_for_staff(order), "visit_ended": order.table_session_id not in active}
+        for order in orders
+    ]
     q_clean = (q or "").strip()
 
     # Start of today and of tomorrow, calculated here: MySQL needs extra setup for __date.
@@ -85,7 +91,13 @@ def confirm_cash_payment(order_id: int, staff: StaffAccount) -> tuple[bool, str]
         )
         if not order:
             return False, "Order not found."
-        if order.status == OrderStatus.PAID:
+        payment = getattr(order, "payment", None)
+        paid_with = payment if payment and payment.status == PaymentStatus.SUCCESS else None
+        if paid_with and paid_with.method != PaymentMethod.CASH:
+            # Never a success message: the Cashier must not think this cash was recorded.
+            return False, (f"Order #{order_id} is {order.status}, already paid by "
+                           f"{paid_with.get_method_display()}. No cash was recorded.")
+        if order.status == OrderStatus.PAID and paid_with:
             return True, f"Order #{order_id} was already confirmed."
         if order.status != OrderStatus.AWAITING_PAYMENT:
             return False, f"Order #{order_id} is {order.status}."
@@ -99,11 +111,7 @@ def confirm_cash_payment(order_id: int, staff: StaffAccount) -> tuple[bool, str]
             )
             return False, f"Order #{order_id} expired and was cancelled."
 
-        try:
-            payment = order.payment
-        except ObjectDoesNotExist:
-            return False, "Order is not awaiting cash payment."
-        if payment.method != PaymentMethod.CASH:
+        if payment is None or payment.method != PaymentMethod.CASH:
             return False, "Order is not awaiting cash payment."
 
         payment.status = PaymentStatus.SUCCESS

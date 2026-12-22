@@ -9,6 +9,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from management.models import Category, MenuItem
+from management.services.menu import parse_id
 
 
 def _visible_items():
@@ -35,10 +36,7 @@ def list_items(q: str = "", cat: str = "") -> list[dict]:
     q = (q or "").strip()
     if q:
         qs = qs.filter(name__icontains=q)  # case-insensitive "contains"
-    try:
-        cat_id = int(cat)
-    except (TypeError, ValueError):
-        cat_id = None  # ignore a missing or garbage value instead of crashing
+    cat_id = parse_id(cat)  # None for a missing or garbage value: ignore it instead of crashing
     if cat_id is not None:
         qs = qs.filter(category_id=cat_id)
     qs = qs.order_by("category__display_order", "category_id", "item_id")

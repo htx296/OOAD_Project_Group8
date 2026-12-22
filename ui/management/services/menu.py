@@ -26,6 +26,12 @@ IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 IMAGE_DIR = "menu"               # pictures are saved in MEDIA_ROOT/menu/
 
 
+def parse_id(raw) -> int | None:
+    """A row id sent by a page, or None. isdigit() alone lets through "²" and endless numbers."""
+    raw = str(raw or "")
+    return int(raw) if raw.isascii() and raw.isdecimal() and len(raw) < 19 else None
+
+
 # ------------------------------------------------------------------ reading
 def is_referenced(item_id: int) -> bool:
     """True if the item is in any order or any cart (UC13 S3)."""
@@ -38,8 +44,9 @@ def list_items(q: str = "", category: str = "", status: str = "") -> list[dict]:
     q = (q or "").strip()
     if q:
         qs = qs.filter(name__icontains=q)
-    if category.isdigit():
-        qs = qs.filter(category_id=int(category))
+    category_id = parse_id(category)
+    if category_id is not None:
+        qs = qs.filter(category_id=category_id)
     if status == "active":
         qs = qs.filter(is_active=True)
     elif status == "inactive":
@@ -79,6 +86,8 @@ def _parse_price(raw: str):
     try:
         price = Decimal(raw)
     except InvalidOperation:
+        return None
+    if not price.is_finite():  # "NaN" and "Infinity" are Decimals too; comparing "sNaN" raises
         return None
     return price if price == price.to_integral_value() else None
 
@@ -136,8 +145,8 @@ def validate_item(data: dict, upload=None) -> tuple[dict, dict]:
         errors["price"] = "The price is too large."
     clean["price"] = price
 
-    cat_id = str(data.get("category_id") or "")
-    category = Category.objects.filter(pk=int(cat_id)).first() if cat_id.isdigit() else None
+    cat_id = parse_id(data.get("category_id"))
+    category = None if cat_id is None else Category.objects.filter(pk=cat_id).first()
     if category is None:
         errors["category_id"] = "Choose an existing category."
     clean["category"] = category
@@ -245,11 +254,12 @@ def set_item_active(item_id: int, active: bool) -> MenuItem | None:
     return MenuItem.objects.filter(pk=item_id).first() if updated else None
 
 
-def toggle_item_available(item_id: int) -> MenuItem | None:
+def set_item_available(item_id: int, available: bool) -> MenuItem | None:
+    """The page says which state it wants, so pressing a button on an old page can't do the opposite."""
     with transaction.atomic():
         item = MenuItem.objects.select_for_update().filter(pk=item_id).first()
-        if item:
-            item.is_available = not item.is_available
+        if item and item.is_available != available:
+            item.is_available = available
             item.save(update_fields=["is_available", "updated_at"])
     return item
 

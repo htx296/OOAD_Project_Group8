@@ -26,9 +26,10 @@
           {% endfor %}
         </ul>
         <div class="d-flex justify-content-between small text-body-secondary mb-3"><span>{{ o.item_count }}&nbsp;item{{ o.item_count|pluralize }}</span><span class="fw-semibold text-body tnum">{{ o.total|vnd }}</span></div>
+        {% if o.visit_ended %}<div class="alert alert-warning small py-2 mb-3"><i class="bi bi-door-closed" aria-hidden="true"></i> <strong>Visit ended.</strong> The customer can no longer pay. Reject this order.</div>{% endif %}
         <div class="d-flex gap-2">
-          <button class="btn btn-primary btn-lg btn-touch flex-grow-1" type="button" hx-post="{% url 'staff:kitchen_confirm' o.id %}" hx-target="#queue-list" hx-swap="innerHTML" hx-disabled-elt="this"><i class="bi bi-check2-circle lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Confirm</button>
-          <button class="btn btn-outline-danger btn-lg btn-touch btn-reject" type="button" data-order="{{ o.id }}" data-table="{{ o.table }}" aria-label="Reject order {{ o.id }}"><i class="bi bi-x-circle" aria-hidden="true"></i> Reject</button>
+          <button class="btn btn-primary btn-lg btn-touch flex-grow-1" type="button" hx-post="{% url 'staff:kitchen_confirm' o.id %}" hx-target="#queue-list" hx-swap="innerHTML" hx-disabled-elt="this" {% if o.visit_ended %}disabled{% endif %}><i class="bi bi-check2-circle lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Confirm</button>
+          <button class="btn btn-outline-danger btn-lg btn-touch btn-reject" type="button" data-order="{{ o.id }}" data-table="{{ o.table }}"{% if o.visit_ended %} data-visit-ended="This table visit has ended, so the customer cannot see this reason. A reason is required."{% endif %} aria-label="Reject order {{ o.id }}"><i class="bi bi-x-circle" aria-hidden="true"></i> Reject</button>
         </div>
       </div>
     </div>

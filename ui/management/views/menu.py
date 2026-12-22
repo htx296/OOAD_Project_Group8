@@ -71,7 +71,9 @@ def items_partial(request):
 @require_POST
 def item_save(request):
     pk = request.POST.get("id", "")
-    item_id = int(pk) if pk.isdigit() else None
+    item_id = svc.parse_id(pk)
+    if pk and item_id is None:  # only an empty id means "new item"
+        return _form_errors(request, "#itemForm-errors", {"general": "This item no longer exists. Reload the page."})
     upload = request.FILES.get("image") or None
     item, errors = svc.save_item(item_id, request.POST, upload)
     if errors:
@@ -83,14 +85,17 @@ def item_save(request):
 @staff_required("Manager")
 @require_POST
 def item_action(request, pk, action):
+    to = request.POST.get("to")
+    if action in ("active", "available") and to not in ("0", "1"):
+        return HttpResponseBadRequest("Missing state.")
     if action == "active":
-        item = svc.set_item_active(pk, request.POST.get("to") == "1")
+        item = svc.set_item_active(pk, to == "1")
         if item is None:
             raise Http404
         state = "shown on" if item.is_active else "hidden from"
         return _items_response(request, f"“{item.name}” is {state} the customer menu.")
     if action == "available":
-        item = svc.toggle_item_available(pk)
+        item = svc.set_item_available(pk, to == "1")
         if item is None:
             raise Http404
         return _items_response(request, f"“{item.name}” is {'Available' if item.is_available else 'Sold Out'}.")
@@ -114,7 +119,9 @@ def categories_partial(request):
 @require_POST
 def category_save(request):
     pk = request.POST.get("id", "")
-    cat_id = int(pk) if pk.isdigit() else None
+    cat_id = svc.parse_id(pk)
+    if pk and cat_id is None:
+        return _form_errors(request, "#catForm-errors", {"name": "This category no longer exists. Reload the page."})
     cat, error = svc.save_category(cat_id, request.POST.get("name", ""))
     if error:
         return _form_errors(request, "#catForm-errors", {"name": error})

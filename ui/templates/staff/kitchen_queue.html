@@ -20,7 +20,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p class="text-body-secondary">The customer will see this reason on their order status page. A reason is required.</p>
+        <p class="text-body-secondary" id="rejectHint">The customer will see this reason on their order status page. A reason is required.</p>
         <div class="d-flex flex-wrap gap-2 mb-3" role="group" aria-label="Common reasons">
           <button type="button" class="btn btn-outline-secondary rounded-pill reason-chip">Out of stock</button>
           <button type="button" class="btn btn-outline-secondary rounded-pill reason-chip">Kitchen closing</button>
@@ -40,12 +40,15 @@
 {% block extra_js %}
 <script>
   var modal = document.getElementById('rejectModal'), reason = document.getElementById('rejectReason');
+  document.getElementById('rejectHint').dataset.usual = document.getElementById('rejectHint').textContent;
   document.addEventListener('click', function (e) {
     var b = e.target.closest('.btn-reject');
     if (b) {
       document.getElementById('rejectOrderId').value = b.dataset.order;
       document.getElementById('rejectOrderLabel').textContent = '#' + b.dataset.order + ' · Table ' + b.dataset.table;
       reason.value = '';
+      var hint = document.getElementById('rejectHint');
+      hint.textContent = b.dataset.visitEnded || hint.dataset.usual;
       document.querySelectorAll('.reason-chip').forEach(function (c) { c.classList.remove('active'); });
       bootstrap.Modal.getOrCreateInstance(modal).show();
     }

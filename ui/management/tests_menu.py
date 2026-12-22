@@ -1,5 +1,6 @@
 """UC13 Manage Menu and Categories (Person 3)."""
 import io
+import re
 import shutil
 import tempfile
 from decimal import Decimal
@@ -67,6 +68,24 @@ class MenuManagementTests(TestCase):
         resp = self.client.get(reverse("management:menu"))
         self.assertContains(resp, "Latte")
         self.assertContains(resp, "Tea")
+
+    # ---------- the two forms in the browser (what an HTTP test can see of them)
+    def test_price_field_accepts_every_whole_price(self):
+        resp = self.client.get(reverse("management:menu"))
+        field = re.search(r'<input[^>]*id="if-price"[^>]*>', resp.content.decode()).group()
+        self.assertIn('min="1"', field)
+        self.assertIn('step="1"', field)  # the browser counts steps from min: step="1000" refused 45000
+        self.assertContains(resp, 'data-price="45000"')  # what the edit form is filled with
+
+    def test_save_forms_send_one_request_at_a_time(self):
+        html = self.client.get(reverse("management:menu")).content.decode()
+        for form_id in ("itemForm", "catForm"):
+            with self.subTest(form=form_id):
+                form = re.search(rf'<form id="{form_id}".*?</form>', html, re.S).group()
+                self.assertIn('hx-sync="this:drop"', form)
+                self.assertIn('hx-disabled-elt="find .btn-save"', form)
+                self.assertIn("if (this.dataset.saved) event.preventDefault()", form)
+                self.assertRegex(form, r'<button[^>]*btn-save')
 
     # ---------- S1 / S2 add and edit
     def test_new_item_appears_on_customer_menu(self):
@@ -161,10 +180,44 @@ class MenuManagementTests(TestCase):
         self.latte.refresh_from_db()
         self.assertFalse(self.latte.is_active)
 
-    def test_availability_toggle(self):
-        self.action(self.latte, "available")
+    def test_sold_out_button_on_an_old_page_does_not_reverse_the_change(self):
+        for _ in range(2):  # the same "Sold Out" button pressed from two pages
+            self.action(self.latte, "available", to="0")
+            self.latte.refresh_from_db()
+            self.assertFalse(self.latte.is_available)
+        self.action(self.latte, "available", to="1")
         self.latte.refresh_from_db()
-        self.assertFalse(self.latte.is_available)
+        self.assertTrue(self.latte.is_available)
+
+    def test_availability_button_sends_the_state_it_wants(self):
+        self.assertContains(self.client.get(reverse("management:menu")), """hx-vals='{"to": "0"}'""")
+        MenuItem.objects.filter(pk=self.latte.pk).update(is_available=False, is_active=False)
+        self.assertContains(self.client.get(reverse("management:menu")), """hx-vals='{"to": "1"}'""", count=2)
+
+    def test_item_action_without_a_state_changes_nothing(self):
+        for action in ("active", "available"):
+            for data in ({}, {"to": ""}, {"to": "yes"}):
+                with self.subTest(action=action, data=data):
+                    self.assertEqual(self.action(self.latte, action, **data).status_code, 400)
+        self.latte.refresh_from_db()
+        self.assertTrue(self.latte.is_active and self.latte.is_available)
+
+    def test_price_that_is_not_a_number_shows_a_message(self):
+        for price in ("sNaN", "NaN", "Infinity", "-Infinity"):
+            with self.subTest(price=price):
+                resp = self.save_item(price=price)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp["HX-Retarget"], "#itemForm-errors")
+        self.assertFalse(MenuItem.objects.filter(name="Mocha").exists())
+
+    def test_strange_ids_do_not_break_the_page(self):
+        for bad in ("\u00b2", "9" * 30, "9" * 5000):
+            with self.subTest(bad=bad[:5]):
+                for url in ("management:menu", "management:items_partial"):
+                    self.assertEqual(self.client.get(reverse(url), {"category": bad}).status_code, 200)
+                self.assertEqual(self.save_item(category_id=bad)["HX-Retarget"], "#itemForm-errors")
+                self.assertEqual(self.save_item(id=bad, name=f"New {len(bad)}").status_code, 200)
+                self.assertEqual(self.save_category(f"Cat {len(bad)}", bad).status_code, 200)
 
     def test_get_request_changes_nothing(self):
         self.assertEqual(self.client.get(reverse("management:item_action", args=[self.latte.pk, "delete"])).status_code, 405)
@@ -244,6 +297,24 @@ class MenuManagementTests(TestCase):
         resp = self.client.get(reverse("management:items_partial"))
         self.assertContains(resp, 'aria-label="Delete Latte"')
         self.assertNotContains(resp, "aria-disabled")
+
+    def test_invalid_id_is_refused_instead_of_creating_a_row(self):
+        items, categories = MenuItem.objects.count(), Category.objects.count()
+        for bad in ("\u00b2", "abc", "-1", "1.5", "9" * 25):
+            with self.subTest(bad=bad):
+                response = self.save_item(id=bad)
+                self.assertContains(response, "This item no longer exists. Reload the page.")
+                self.assertEqual(response["HX-Retarget"], "#itemForm-errors")
+                response = self.save_category("Juice", bad)
+                self.assertContains(response, "This category no longer exists. Reload the page.")
+                self.assertEqual(response["HX-Retarget"], "#catForm-errors")
+        self.assertEqual((MenuItem.objects.count(), Category.objects.count()), (items, categories))
+
+    def test_empty_id_still_creates(self):
+        self.save_item(id="")
+        self.save_category("Juice", "")
+        self.assertTrue(MenuItem.objects.filter(name="Mocha").exists())
+        self.assertTrue(Category.objects.filter(name="Juice").exists())
 
     def test_hiding_a_category_hides_its_items(self):
         self.client.post(reverse("management:category_toggle", args=[self.coffee.pk]), {"to": "0"}, HTTP_HX_REQUEST="true")

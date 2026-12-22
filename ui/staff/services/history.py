@@ -18,16 +18,22 @@ _METHODS = {label: value for value, label in PaymentMethod.choices}
 _UNPAID = (OrderStatus.PENDING, OrderStatus.AWAITING_PAYMENT)
 
 
+def _parse_day(value):
+    """The date written as YYYY-MM-DD, or None if it is not a usable date."""
+    try:
+        day = date.fromisoformat(value)
+    except ValueError:
+        return None
+    return day if day.isoformat() == value and 2000 <= day.year <= 2100 else None
+
+
 def _parse_dates(filters, errors):
     dates = {}
     for field, label in (("date_from", "From"), ("date_to", "To")):
-        value = filters[field]
-        try:
-            day = date.fromisoformat(value)
-            if day.isoformat() != value or not 2000 <= day.year <= 2100:
-                raise ValueError
+        day = _parse_day(filters[field])
+        if day:
             dates[field] = day
-        except ValueError:
+        else:
             errors[field] = f"Enter a valid {label} date in YYYY-MM-DD format."
     if len(dates) == 2 and dates["date_from"] > dates["date_to"]:
         errors["range"] = "The From date must be on or before the To date."
@@ -42,19 +48,31 @@ def _date_range(orders, first, last):
     return orders.filter(created_at__gte=start, created_at__lt=end)
 
 
+def _order_number(filters):
+    return filters["q"].strip().lstrip("#")
+
+
+def _table_text(filters):
+    table = filters["table"].strip()
+    return table[6:].strip() if table.lower().startswith("table ") else table
+
+
+def _filter_table(rows, filters):
+    """Filter rows that have a `table` (orders, visits) by the Table box."""
+    table = _table_text(filters)
+    if not table:
+        return rows
+    if table.isascii() and table.isdecimal():
+        number = table.lstrip("0") or "0"
+        return rows.filter(table__table_number__regex=rf"^0*{number}$")
+    return rows.filter(table__table_number__iexact=table)
+
+
 def _filter_orders(orders, filters, status, method):
-    q = filters["q"].strip().lstrip("#")
+    q = _order_number(filters)
     if q:
         orders = orders.alias(order_number=Cast("order_id", CharField())).filter(order_number__contains=q)
-    table = filters["table"].strip()
-    if table.lower().startswith("table "):
-        table = table[6:].strip()
-    if table:
-        if table.isascii() and table.isdecimal():
-            number = table.lstrip("0") or "0"
-            orders = orders.filter(table__table_number__regex=rf"^0*{number}$")
-        else:
-            orders = orders.filter(table__table_number__iexact=table)
+    orders = _filter_table(orders, filters)
     if status:
         orders = orders.filter(status=status)
     if method:
@@ -91,11 +109,20 @@ def _lock_warnings(page, now):
     return warnings
 
 
-def _locked_tables_without_row(listed_today, now):
-    """Locked tables with no order of today in the list: they still need a Release table button."""
+def _locked_tables_without_row(listed_today, filters, status, method, now):
+    """Locked tables with no order of today in the list: they still need a Release table button.
+
+    With a table filter only that table is shown. The other filters ask about orders, so without a
+    table filter the block is left out when one of them is set.
+    """
+    locked = _locked_visits(now)
+    if _table_text(filters):
+        locked = _filter_table(locked, filters)
+    elif status or method or _order_number(filters):
+        return []
     visits = {
         visit.pk: visit
-        for visit in _locked_visits(now)
+        for visit in locked
         .exclude(table_id__in=listed_today.values("table_id"))
         .select_related("table")
         .order_by("table__table_number", "started_at")
@@ -121,7 +148,8 @@ def get_history_orders(params) -> dict:
     filters["date_to"] = filters["date_to"] or today_iso
     if not filters["date_from"]:
         # Only "To" was chosen: a past day must not clash with the default "From" of today.
-        filters["date_from"] = min(today_iso, filters["date_to"])
+        # An unusable "To" is reported on its own, not copied into "From".
+        filters["date_from"] = min(today, _parse_day(filters["date_to"]) or today).isoformat()
     errors = {}
     dates = _parse_dates(filters, errors)
     status = filters["status"].strip()
@@ -176,7 +204,9 @@ def get_history_orders(params) -> dict:
             "visit": warnings[order.table_id]["visit"] if locked else "",
         })
     if refresh:
-        context["locked_tables"] = _locked_tables_without_row(_date_range(orders, today, today), now)
+        context["locked_tables"] = _locked_tables_without_row(
+            _date_range(orders, today, today), filters, status, method, now,
+        )
     context.update(page_obj=page, total_rows=page.paginator.count, refresh=refresh)
     return context
 

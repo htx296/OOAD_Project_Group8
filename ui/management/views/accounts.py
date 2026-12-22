@@ -1,5 +1,5 @@
 """Staff accounts page (UC14, V_StaffAccountPage). The rules are in management/services/accounts.py."""
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -90,7 +90,10 @@ def account_edit(request, pk):
 @staff_required("Manager")
 @require_POST
 def account_toggle(request, pk):
-    active = request.POST.get("to") == "1"
+    to = request.POST.get("to")
+    if to not in ("0", "1"):
+        return HttpResponseBadRequest("Missing state.")
+    active = to == "1"
     try:
         acct = svc.set_active(pk, active, actor_id=request.staff_user.staff_id)
     except svc.AccountError as exc:

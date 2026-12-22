@@ -1,7 +1,9 @@
 """Customer views backed by database via ordering.services."""
 import uuid
+from urllib.parse import urlencode
 
 from django.conf import settings
+from django.contrib import messages
 from django.core.exceptions import ObjectDoesNotExist
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -32,6 +34,16 @@ METHODS = [("cash", "bi-cash-stack", "Cash", "Pay at the counter — the cashier
            ("card", "bi-credit-card-2-front", "Bank card", "Visa / Mastercard / ATM card (simulated)")]
 
 
+def _held_tables_ctx(session):
+    """For the "You still have an order at Table …" notice in base_customer.html."""
+    held = svc.other_visits_with_orders(session)
+    return {
+        "held_tables": [{"number": h["table__table_number"], "token": h["table__table_token"]} for h in held],
+        # Going back ends a visit without orders, and its unsent cart with it.
+        "leaving_loses_cart": bool(held) and not Order.objects.filter(table_session=session).exists(),
+    }
+
+
 def _session_ctx(session, **extra):
     summary = svc.get_cart_summary(session)
     return {
@@ -39,6 +51,7 @@ def _session_ctx(session, **extra):
         "cart_lines": summary["cart_lines"],
         "cart_count": summary["cart_count"],
         "cart_total": summary["cart_total"],
+        **_held_tables_ctx(session),
         **extra,
     }
 
@@ -94,6 +107,7 @@ def contact(request):
             "name": name,
             "phone": phone,
             "error": error,
+            **_held_tables_ctx(request.table_session),
         },
     )
 
@@ -174,6 +188,7 @@ def _render_cart(request, session, error_msg=None):
             "cart_total": summary["cart_total"],
             "request_id": str(uuid.uuid4()),
             "error_msg": error_msg,
+            **_held_tables_ctx(session),
         },
     )
 
@@ -194,10 +209,19 @@ def cart_add(request, item_id):
     if not (1 <= qty <= svc.MAX_ITEM_QTY):
         return HttpResponse(f"Quantity must be between 1 and {svc.MAX_ITEM_QTY}", status=400)
     note = request.POST.get("note", "")
-    _ok, toast_msg = svc.add_to_cart(session, item_id, qty, note)
+    ok, toast_msg = svc.add_to_cart(session, item_id, qty, note)
     if request.headers.get("HX-Request"):
-        return render(request, "customer/partials/cart_bar.html", _session_ctx(session, toast_msg=toast_msg))
-    return redirect("ordering:menu")
+        return render(request, "customer/partials/cart_bar.html",
+                      _session_ctx(session, toast_msg=toast_msg, toast_kind="success" if ok else "error"))
+    # The item page posts a plain form: keep the message for the next page.
+    if ok:
+        messages.success(request, toast_msg)
+        return redirect("ordering:menu")
+    messages.error(request, toast_msg)
+    # item_detail fills the form with these again. Defaults are left out of the address.
+    typed = {key: value for key, value, usual in (("qty", qty, 1), ("note", note, "")) if value != usual}
+    url = reverse("ordering:item_detail", args=[item_id])
+    return redirect(f"{url}?{urlencode(typed)}" if typed else url)  # goes on to the menu if the item is hidden
 
 
 @require_POST
@@ -239,6 +263,8 @@ def cart_submit(request):
 @svc.require_table_session
 def payment(request, order_id):
     session = request.table_session
+    if svc.is_order_at_another_table(session, order_id):
+        return redirect("ordering:status")  # shows the way back to that table
 
     order = get_object_or_404(
         Order.objects.select_related("table", "payment").prefetch_related("items"),
@@ -391,6 +417,8 @@ def _tracker(order):
 def status(request, order_id=None):
     """UC06: all orders of this visit, newest first. An order_id opens the page at that order."""
     session = request.table_session
+    if order_id is not None and svc.is_order_at_another_table(session, order_id):
+        return redirect("ordering:status")
     orders = list(
         Order.objects.select_related("table", "payment")
         .prefetch_related("items")
@@ -413,9 +441,14 @@ def status(request, order_id=None):
 @svc.require_table_session
 def status_tracker(request, order_id):
     session = request.table_session
-    order = get_object_or_404(
-        Order.objects.select_related("table", "payment").prefetch_related("items"),
-        order_id=order_id,
-        table_session=session,
+    order = (
+        Order.objects.select_related("table", "payment").prefetch_related("items")
+        .filter(order_id=order_id, table_session=session)
+        .first()
     )
+    if not order:
+        # A tab left open from another table: leave for My Orders instead of failing every 5 seconds.
+        if request.headers.get("HX-Request"):
+            return HttpResponse(status=204, headers={"HX-Redirect": reverse("ordering:status")})
+        raise Http404("Order not found")
     return render(request, "customer/partials/tracker.html", {"t": _tracker(order), "refresh": True})

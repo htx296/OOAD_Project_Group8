@@ -1,7 +1,7 @@
-{# Appended to #toast-region via hx-swap-oob. Context: toast_msg #}
+{# Appended to #toast-region via hx-swap-oob. Context: toast_msg, toast_kind (error = nothing was done) #}
 <div hx-swap-oob="beforeend:#toast-region">
-  <div class="app-toast">
-    <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-    <span class="flex-grow-1 min-w-0 text-truncate">{{ toast_msg }}</span>
+  <div class="app-toast{% if toast_kind == 'error' %} error" data-ttl="6000{% endif %}">
+    <i class="bi {% if toast_kind == 'error' %}bi-exclamation-circle-fill{% else %}bi-check-circle-fill{% endif %}" aria-hidden="true"></i>
+    <span class="flex-grow-1 min-w-0{% if toast_kind != 'error' %} text-truncate{% endif %}">{{ toast_msg }}</span>
   </div>
 </div>

@@ -25,7 +25,19 @@
   </header>
   {% endblock %}
 
-  <main>{% block content %}{% endblock %}</main>
+  <main>
+    {% for held in held_tables %}
+    <div class="alert alert-warning mx-3 mt-3 mb-0" role="status">
+      <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>You still have an order at Table&nbsp;{{ held.number }}</div>
+      {% if leaving_loses_cart %}<div class="small mt-1">Going back empties the cart at Table&nbsp;{{ table.number }}.</div>{% endif %}
+      <a href="{% url 'ordering:scan' held.token %}" class="btn btn-outline-dark btn-touch w-100 rounded-pill mt-2 d-flex align-items-center justify-content-center">Back to Table&nbsp;{{ held.number }}</a>
+    </div>
+    {% endfor %}
+    {# Result of a plain form post, such as Add to Cart on the item page. #}
+    {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}success{% endif %} mx-3 mt-3 mb-0" role="alert">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}</main>
 
   {% block bottom_bar %}{% endblock %}
 </div>

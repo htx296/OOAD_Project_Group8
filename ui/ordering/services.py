@@ -5,15 +5,17 @@ Section layout to minimize merge conflicts:
 - Menu browsing (MVP-06)
 - Cart management (MVP-06)
 """
+from contextlib import contextmanager
 from datetime import timedelta
 from decimal import Decimal
 from functools import wraps
+import hashlib
 import logging
 import re
 import secrets
 
 from django.conf import settings
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -69,6 +71,25 @@ def _idle_cutoff(now):
     return now - timedelta(minutes=settings.TABLE_LOCK_TIMEOUT_MINUTES)
 
 
+def active_visit_ids(session_ids) -> set[str]:
+    """Which visits were not released and were used within TABLE_LOCK_TIMEOUT_MINUTES."""
+    return set(TableSession.objects.filter(
+        pk__in=session_ids, is_active=True, last_activity__gt=_idle_cutoff(timezone.now()),
+    ).values_list("pk", flat=True))
+
+
+def visit_is_active(session_id: str) -> bool:
+    return session_id in active_visit_ids([session_id])
+
+
+def _free_table_if_unused(table: Table) -> None:
+    """Make an Occupied table Available again when no visit is left on it. The caller has locked the row."""
+    still_used = TableSession.objects.filter(table=table, is_active=True).exists()
+    if table.status == TableStatus.OCCUPIED and not still_used:
+        table.status = TableStatus.AVAILABLE
+        table.save(update_fields=["status"])
+
+
 def _end_idle_visit(session: TableSession) -> bool:
     """End one visit after 2 hours without activity and free its table. False if it was used meanwhile."""
     now = timezone.now()
@@ -80,10 +101,7 @@ def _end_idle_visit(session: TableSession) -> bool:
         ).update(is_active=False, locked_by=None, ended_at=now)
         if not ended:
             return False
-        still_used = TableSession.objects.filter(table=table, is_active=True).exists()
-        if table.status == TableStatus.OCCUPIED and not still_used:
-            table.status = TableStatus.AVAILABLE
-            table.save(update_fields=["status"])
+        _free_table_if_unused(table)
         return True
 
 
@@ -138,6 +156,26 @@ def require_table_session(view_func):
     return wrapper
 
 
+@contextmanager
+def _one_scan_at_a_time(device_token: str | None):
+    """Let the scans of one phone run one after another, so it cannot end up holding two tables.
+
+    Two scans on different tables lock different rows, so row locks cannot do this. MySQL has a named lock
+    for it; SQLite lets only one transaction write anyway.
+    """
+    if connection.vendor != "mysql" or not device_token:
+        yield
+        return
+    name = "qrcafe-scan-" + hashlib.sha256(device_token.encode()).hexdigest()[:40]
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT GET_LOCK(%s, 5)", [name])
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT RELEASE_LOCK(%s)", [name])
+
+
 def acquire_table_lock(
     device_token: str | None,
     table_token: str,
@@ -149,16 +187,32 @@ def acquire_table_lock(
     - "RESUMED": existing active session resumed by the same lock holder
     - "LOCKED_BY_OTHER": another device currently holds the active lock
 
+    When the device obtains a different table, its visits without any order are ended.
+
     Raises Table.DoesNotExist if table_token is unknown or table is Inactive.
     """
-    with transaction.atomic():
-        table = (
-            Table.objects.select_for_update()
-            .exclude(status=TableStatus.INACTIVE)
-            .filter(table_token=table_token)
-            .first()
+    with _one_scan_at_a_time(device_token):
+        return _lock_table(device_token, table_token)
+
+
+def _lock_table(device_token: str | None, table_token: str) -> tuple[str, Table, TableSession | None, str]:
+    usable = Table.objects.exclude(status=TableStatus.INACTIVE).filter(table_token=table_token)
+    table_id = usable.values_list("pk", flat=True).first()
+    if table_id is None:
+        raise Table.DoesNotExist("Table not found or inactive")
+    other_ids = set()
+    if device_token:
+        other_ids = set(
+            TableSession.objects.filter(locked_by=device_token, is_active=True)
+            .exclude(table_id=table_id)
+            .values_list("table_id", flat=True)
         )
-        if not table:
+
+    with transaction.atomic():
+        # One row at a time, always in id order: two phones swapping tables cannot deadlock on MySQL.
+        locked = {pk: Table.objects.select_for_update().get(pk=pk) for pk in sorted(other_ids | {table_id})}
+        table = locked[table_id]
+        if table.status == TableStatus.INACTIVE:
             raise Table.DoesNotExist("Table not found or inactive")
 
         now = timezone.now()
@@ -180,6 +234,7 @@ def acquire_table_lock(
             if device_token and active.locked_by == device_token:
                 active.last_activity = now
                 active.save(update_fields=["last_activity"])
+                _end_visits_without_orders(device_token, [locked[pk] for pk in other_ids], now)
                 return "RESUMED", table, active, device_token
             return "LOCKED_BY_OTHER", table, None, ""
 
@@ -191,7 +246,18 @@ def acquire_table_lock(
             is_active=True,
             last_activity=now,
         )
+        _end_visits_without_orders(new_device_token, [locked[pk] for pk in other_ids], now)
         return "ACQUIRED", table, session, new_device_token
+
+
+def _end_visits_without_orders(device_token: str, tables: list[Table], now) -> None:
+    """End this device's visits on these (locked) tables that never got an order. Their unsent cart is lost."""
+    for table in tables:
+        ended = TableSession.objects.filter(
+            table=table, is_active=True, locked_by=device_token, orders__isnull=True,
+        ).values_list("pk", flat=True)
+        if TableSession.objects.filter(pk__in=list(ended)).update(is_active=False, locked_by=None, ended_at=now):
+            _free_table_if_unused(table)
 
 
 def save_contact(session: TableSession, name: str, phone: str) -> str | None:
@@ -207,6 +273,34 @@ def save_contact(session: TableSession, name: str, phone: str) -> str | None:
         contact_saved_at=timezone.now() if name or phone else None,
     )
     return None
+
+
+def other_visits_with_orders(session: TableSession) -> list[dict]:
+    """The same phone's other tables that it still holds because of an order there.
+
+    Such a visit is never ended by scanning another table, so the customer must be told about it.
+    Only visits locked by this phone's device token are read.
+    """
+    if not session.locked_by:
+        return []
+    return list(
+        TableSession.objects.filter(
+            locked_by=session.locked_by, is_active=True, orders__isnull=False,
+            last_activity__gt=_idle_cutoff(timezone.now()),
+        )
+        .exclude(table_id=session.table_id)
+        .exclude(table__status=TableStatus.INACTIVE)  # its QR code no longer works
+        .values("table__table_number", "table__table_token")
+        .distinct()
+        .order_by("table__table_number")
+    )
+
+
+def is_order_at_another_table(session: TableSession, order_id: int) -> bool:
+    """True if this order belongs to another table this phone still holds."""
+    return Order.objects.filter(
+        order_id=order_id, table_session__locked_by=session.locked_by, table_session__is_active=True,
+    ).exclude(table_session=session).exists() if session.locked_by else False
 
 
 def serialize_table(session: TableSession) -> dict:
@@ -318,6 +412,15 @@ def get_cart_summary(session: TableSession) -> dict:
     }
 
 
+def _lock_cart(session: TableSession) -> Cart | None:
+    """Lock this visit's cart until the transaction ends; call it before reading any cart line.
+
+    Every change of the lines takes this lock, so two taps cannot both work from the same old lines.
+    submit_order takes the table first and then the cart; do not lock a table while holding this.
+    """
+    return Cart.objects.select_for_update().filter(table_session=session).first()
+
+
 def add_to_cart(session: TableSession, item_id: int, qty: int, note: str | None) -> tuple[bool, str]:
     if not (1 <= qty <= MAX_ITEM_QTY):
         return False, f"Quantity must be between 1 and {MAX_ITEM_QTY}"
@@ -331,11 +434,15 @@ def add_to_cart(session: TableSession, item_id: int, qty: int, note: str | None)
     if not item or not item.is_available:
         return False, "Item is sold out or unavailable"
 
+    # Create the cart before the transaction: two first adds that insert it inside one can deadlock on MySQL.
+    Cart.objects.get_or_create(table_session=session)
     with transaction.atomic():
-        cart, _ = Cart.objects.get_or_create(table_session=session)
+        cart = _lock_cart(session)
         line = CartItem.objects.filter(cart=cart, item=item, notes=clean_note).first()
+        added = qty
         if line:
-            line.quantity = min(MAX_ITEM_QTY, line.quantity + qty)
+            added = max(0, min(qty, MAX_ITEM_QTY - line.quantity))
+            line.quantity += added
             line.unit_price = item.price
             line.save(update_fields=["quantity", "unit_price"])
         else:
@@ -346,6 +453,10 @@ def add_to_cart(session: TableSession, item_id: int, qty: int, note: str | None)
                 notes=clean_note,
                 unit_price=item.price,
             )
+    if not added:
+        return False, f"{item.name} is already at the limit of {MAX_ITEM_QTY} in your cart. Nothing was added."
+    if added < qty:
+        return True, f"Added only {added} × {item.name}: the limit is {MAX_ITEM_QTY} per cart line."
     return True, f"Added {qty} × {item.name}"
 
 
@@ -356,40 +467,39 @@ def update_cart_item(
     note: str | None = None,
 ) -> str | None:
     """Change the quantity or the note of one line. Return a message if the quantity is not allowed."""
-    line = (
-        CartItem.objects.select_related("cart")
-        .filter(cart_item_id=cart_item_id, cart__table_session=session)
-        .first()
-    )
-    if not line:
-        return None
-    error = None
-    update_fields = []
-    if delta is not None:
-        if 1 <= line.quantity + delta <= MAX_ITEM_QTY:
-            line.quantity += delta
-            update_fields.append("quantity")
-        else:
-            error = f"Quantity must be between 1 and {MAX_ITEM_QTY}."
-    if note is not None:
-        line.notes = normalize_note(note)
-        update_fields.append("notes")
-    if update_fields:
-        line.save(update_fields=update_fields)
-    return error
+    with transaction.atomic():
+        cart = _lock_cart(session)
+        line = CartItem.objects.filter(cart_item_id=cart_item_id, cart=cart).first() if cart else None
+        if not line:
+            return None
+        error = None
+        update_fields = []
+        if delta is not None:
+            if 1 <= line.quantity + delta <= MAX_ITEM_QTY:
+                line.quantity += delta
+                update_fields.append("quantity")
+            else:
+                error = f"Quantity must be between 1 and {MAX_ITEM_QTY}."
+        if note is not None:
+            line.notes = normalize_note(note)
+            update_fields.append("notes")
+        if update_fields:
+            line.save(update_fields=update_fields)
+        return error
 
 
 def remove_cart_item(session: TableSession, cart_item_id: int) -> str | None:
-    line = (
-        CartItem.objects.select_related("item")
-        .filter(cart_item_id=cart_item_id, cart__table_session=session)
-        .first()
-    )
-    if not line:
-        return None
-    name = line.item.name
-    line.delete()
-    return name
+    with transaction.atomic():
+        cart = _lock_cart(session)
+        line = (
+            CartItem.objects.select_related("item").filter(cart_item_id=cart_item_id, cart=cart).first()
+            if cart else None
+        )
+        if not line:
+            return None
+        name = line.item.name
+        line.delete()
+        return name
 
 
 # ---------------------------------------------------------------------- Order
@@ -417,7 +527,7 @@ def submit_order(
             if not TableSession.objects.filter(pk=session.pk, is_active=True).exists():
                 return None, "Your visit has ended. Please scan the QR code on your table again."
 
-            cart = Cart.objects.select_for_update().filter(table_session=session).first()
+            cart = _lock_cart(session)
             if not cart:
                 return None, "Your cart is empty."
 

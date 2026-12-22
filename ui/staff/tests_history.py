@@ -512,6 +512,29 @@ class OrderHistoryTests(TestCase):
         response = self.client.get(self.history_url, {"status": OrderStatus.PENDING, "table": "42"})
         self.assertContains(response, "Release table 42")
 
+    def test_locked_table_block_follows_the_filters(self):
+        self.make_visit("42")
+        self.make_visit("43")
+
+        def shown(**params):
+            response = self.client.get(self.history_url, params)
+            return [t["table"] for t in response.context["locked_tables"]]
+
+        self.assertEqual(shown(), ["42", "43"])
+        for table in ("42", "042", "Table 42"):
+            self.assertEqual(shown(table=table), ["42"])
+        self.assertEqual(shown(table="42", status=OrderStatus.CANCELLED, method="Cash", q="1"), ["42"])
+        self.assertEqual(shown(table="05"), [])
+        for params in ({"status": OrderStatus.CANCELLED}, {"method": "Cash"}, {"q": "1"}):
+            with self.subTest(params=params):
+                self.assertEqual(shown(**params), [])
+
+    def test_unusable_to_date_is_reported_only_on_to(self):
+        for value in ("1999-01-01", "0", "2026-13-01"):
+            with self.subTest(value=value):
+                response = self.client.get(self.history_url, {"date_to": value})
+                self.assertEqual(list(response.context["errors"]), ["date_to"])
+
     def test_release_shows_a_message_and_says_when_already_released(self):
         visit = self.make_visit("43")
         url = reverse("staff:release_table", args=[visit.table_id])

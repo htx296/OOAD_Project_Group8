@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -351,6 +352,55 @@ class CashierWorkflowTests(TestCase):
         self.assertEqual(r2.context["kpi_confirmed"], 1)
         self.payment.refresh_from_db()
         self.assertEqual(self.payment.paid_at, paid_at_first)
+
+    def test_cash_is_not_reported_as_recorded_for_an_order_paid_another_way(self):
+        url = reverse("staff:cashier_confirm", args=[self.cash_order.order_id])
+        for method in (PaymentMethod.EWALLET, PaymentMethod.BANK_CARD):
+            for status in (OrderStatus.PAID, OrderStatus.PREPARING, OrderStatus.SERVED):
+                with self.subTest(method=method, status=status):
+                    Order.objects.filter(pk=self.cash_order.pk).update(status=status)
+                    Payment.objects.filter(pk=self.payment.pk).update(method=method, status=PaymentStatus.SUCCESS)
+                    response = self.client.post(url, HTTP_HX_REQUEST="true")
+                    self.assertEqual(response.context["flash_type"], "danger")
+                    self.assertEqual(
+                        response.context["flash"],
+                        f"Order #{self.cash_order.pk} is {status}, already paid by "
+                        f"{PaymentMethod(method).label}. No cash was recorded.",
+                    )
+                    self.payment.refresh_from_db()
+                    self.assertEqual(self.payment.method, method)
+                    self.assertIsNone(self.payment.confirmed_by_staff)
+
+    def test_cash_order_of_an_ended_visit_is_labelled_and_can_still_be_paid(self):
+        url = reverse("staff:cashier")
+        self.assertNotContains(self.client.get(url), "Visit ended")
+        TableSession.objects.filter(pk=self.ts.pk).update(is_active=False)
+        self.assertContains(self.client.get(url), "Visit ended")
+        self.client.post(reverse("staff:cashier_confirm", args=[self.cash_order.order_id]), HTTP_HX_REQUEST="true")
+        self.cash_order.refresh_from_db()
+        self.assertEqual(self.cash_order.status, OrderStatus.PAID)
+
+    def test_menu_number_poll_fails_quietly(self):
+        page = self.client.get(reverse("staff:history"))
+        self.assertContains(page, f'hx-get="{reverse("staff:nav_badges")}" data-quiet')
+        self.assertContains(page, "hasAttribute('data-quiet')")
+
+    def test_menu_numbers_are_sent_again_for_every_place_they_are_shown(self):
+        page = self.client.get(reverse("staff:history"))
+        self.assertContains(page, f'hx-get="{reverse("staff:nav_badges")}"')
+        for where in ("side", "bottom", "menu"):
+            self.assertContains(page, f'id="badge-{where}-cashier"')
+
+        def badge():
+            response = self.client.get(reverse("staff:nav_badges"), HTTP_HX_REQUEST="true")
+            return re.findall(r'<span id="badge-side-cashier" class="([^"]*)" hx-swap-oob="true">(\d*)<',
+                              response.content.decode())[0]
+
+        self.assertEqual(badge()[1], "1")
+        self.assertNotIn("d-none", badge()[0])
+        self.client.post(reverse("staff:cashier_confirm", args=[self.cash_order.order_id]), HTTP_HX_REQUEST="true")
+        self.assertEqual(badge()[1], "")
+        self.assertIn("d-none", badge()[0])
 
     def test_cashier_rejects_expired_order_and_cancels_it(self):
         self.cash_order.payment_deadline = timezone.now() - timedelta(seconds=10)

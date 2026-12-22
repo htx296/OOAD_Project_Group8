@@ -1,8 +1,11 @@
 """Tests for UC07 Review Order: Kitchen rejects a Pending order."""
+from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.test import Client, TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from management.models import Category, MenuItem
 from ordering.models import Order, OrderItem, OrderStatus, Table, TableSession
@@ -306,3 +309,61 @@ class StaleCardTests(RejectOrderTestBase):
         ok, _ = kitchen_rules.reject_order(self.order.order_id, reason)
         self.assertTrue(ok)
 
+
+
+class EndedVisitTests(RejectOrderTestBase):
+    """An order of a released or idle-expired visit can be rejected, but not confirmed."""
+
+    def release(self):
+        TableSession.objects.filter(pk=self.session.pk).update(is_active=False, locked_by=None)
+
+    def expire(self):
+        TableSession.objects.filter(pk=self.session.pk).update(
+            last_activity=timezone.now() - timedelta(minutes=settings.TABLE_LOCK_TIMEOUT_MINUTES + 1))
+
+    def test_confirm_is_refused_and_the_order_stays_pending(self):
+        for end in (self.release, self.expire):
+            with self.subTest(end=end.__name__):
+                TableSession.objects.filter(pk=self.session.pk).update(is_active=True, last_activity=timezone.now())
+                end()
+                response = self.client.post(
+                    reverse("staff:kitchen_confirm", args=[self.order.order_id]), HTTP_HX_REQUEST="true")
+                self.assertEqual(response.context["flash_type"], "danger")
+                self.assertContains(response, "that table visit has ended")
+                self.assertContains(response, "Visit ended.")
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.status, OrderStatus.PENDING)
+                self.assertIsNone(self.order.payment_deadline)
+
+    def test_card_of_an_active_visit_has_no_warning(self):
+        response = self.client.get(reverse("staff:kitchen_queue"))
+        self.assertNotContains(response, "Visit ended.")
+
+    def test_reject_still_works_and_does_not_promise_that_the_customer_sees_it(self):
+        for end in (self.release, self.expire):
+            with self.subTest(end=end.__name__):
+                Order.objects.filter(pk=self.order.pk).update(status=OrderStatus.PENDING)
+                TableSession.objects.filter(pk=self.session.pk).update(is_active=True, last_activity=timezone.now())
+                end()
+                ok, message = kitchen_rules.reject_order(self.order.order_id, "Out of matcha")
+                self.assertTrue(ok)
+                self.assertIn("cannot see the reason", message)
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.status, OrderStatus.REJECTED)
+
+    def test_reject_dialog_is_told_that_the_visit_has_ended(self):
+        url = reverse("staff:kitchen_queue")
+        self.assertNotContains(self.client.get(url), "data-visit-ended")
+        self.release()
+        self.assertContains(self.client.get(url), "data-visit-ended")
+        self.assertContains(self.client.get(url),
+                            "This table visit has ended, so the customer cannot see this reason.")
+        response = self.client.post(reverse("staff:kitchen_reject"),
+                                    {"order_id": self.order.order_id, "reason": "  "})
+        self.assertContains(response, "Enter a reason before rejecting.")
+        self.assertNotContains(response, "the customer sees it")
+
+    def test_reject_of_an_active_visit_says_the_customer_sees_it(self):
+        ok, message = kitchen_rules.reject_order(self.order.order_id, "Out of matcha")
+        self.assertTrue(ok)
+        self.assertIn("customer can see the reason", message)

@@ -1,11 +1,12 @@
 from django.urls import path
 
-from .views import availability, cashier, history, kitchen, login, waiter
+from .views import availability, cashier, common, history, kitchen, login, waiter
 
 app_name = "staff"
 urlpatterns = [
     path("login/", login.login, name="login"),
     path("logout/", login.logout, name="logout"),
+    path("badges/", common.nav_badges, name="nav_badges"),
     # Kitchen
     path("kitchen/queue/", kitchen.kitchen_queue, name="kitchen_queue"),
     path("kitchen/queue/list/", kitchen.kitchen_queue_partial, name="kitchen_queue_partial"),

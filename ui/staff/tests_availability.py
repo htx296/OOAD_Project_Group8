@@ -76,6 +76,12 @@ class AvailabilityServiceTests(AvailabilityTestBase):
         self.assertEqual(self.names(q="tea", cat=str(self.coffee_cat.category_id)), [])
         self.assertEqual(self.names(q="o", cat=str(self.coffee_cat.category_id)), ["Mocha"])
 
+    def test_category_number_too_big_for_the_database_is_ignored(self):
+        everything = rules.list_items()
+        for bad in ("9" * 30, "\u00b2", "9" * 5000):
+            with self.subTest(bad=bad[:5]):
+                self.assertEqual(rules.list_items("", bad), everything)
+
     def test_garbage_category_is_ignored(self):
         self.assertEqual(len(self.names(cat="abc")), 3)
         self.assertEqual(len(self.names(cat="")), 3)

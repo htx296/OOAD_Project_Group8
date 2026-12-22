@@ -11,7 +11,7 @@
     <td data-label="Category">{{ it.category }}{% if not it.category_active %} <span class="badge text-bg-secondary" title="This category is hidden, so customers do not see the item">hidden</span>{% endif %}</td>
     <td class="text-end price" data-label="Price">{{ it.price|vnd }}</td>
     <td data-label="Availability">
-      <button class="btn btn-sm p-0 border-0" type="button" aria-label="{{ it.name }}: {% if it.is_available %}Available — mark as sold out{% else %}Sold out — mark as available{% endif %}" hx-post="{% url 'management:item_action' it.id 'available' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this">
+      <button class="btn btn-sm p-0 border-0" type="button" aria-label="{{ it.name }}: {% if it.is_available %}Available — mark as sold out{% else %}Sold out — mark as available{% endif %}" hx-post="{% url 'management:item_action' it.id 'available' %}" hx-vals='{"to": "{% if it.is_available %}0{% else %}1{% endif %}"}' hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this">
         {% if it.is_available %}<span class="badge text-bg-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>Available</span>{% else %}<span class="badge text-bg-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>Sold Out</span>{% endif %}</button>
     </td>
     <td data-label="State">{% if it.is_active %}<span class="badge text-bg-light border text-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
