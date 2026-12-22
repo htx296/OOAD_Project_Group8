@@ -11,7 +11,7 @@
       <div class="card border-0 shadow-sm order-ticket" style="border-left-color:#0a4a8a">
         <div class="card-body">
           {% include "staff/partials/prep_card_head.html" %}
-          <button class="btn btn-primary btn-lg btn-touch w-100" type="button" hx-post="{% url 'staff:kitchen_prep_advance' o.id %}" hx-target="#prep-board" hx-swap="innerHTML" hx-disabled-elt="this"><i class="bi bi-fire lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Start Preparing</button>
+          <button class="btn btn-primary btn-lg btn-touch w-100" type="button" hx-vals='{"expected": "Paid"}' hx-post="{% url 'staff:kitchen_prep_advance' o.id %}" hx-target="#prep-board" hx-swap="innerHTML" hx-disabled-elt="this"><i class="bi bi-fire lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Start Preparing</button>
         </div>
       </div>
       {% empty %}<div class="text-body-secondary text-center py-4 border rounded-3">Nothing waiting.</div>{% endfor %}
@@ -24,7 +24,7 @@
       <div class="card border-0 shadow-sm order-ticket" style="border-left-color:#432874">
         <div class="card-body">
           {% include "staff/partials/prep_card_head.html" %}
-          <button class="btn btn-success btn-lg btn-touch w-100" type="button" hx-post="{% url 'staff:kitchen_prep_advance' o.id %}" hx-target="#prep-board" hx-swap="innerHTML" hx-disabled-elt="this"><i class="bi bi-check2-all lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Mark Ready</button>
+          <button class="btn btn-success btn-lg btn-touch w-100" type="button" hx-vals='{"expected": "Preparing"}' hx-post="{% url 'staff:kitchen_prep_advance' o.id %}" hx-target="#prep-board" hx-swap="innerHTML" hx-disabled-elt="this"><i class="bi bi-check2-all lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Mark Ready</button>
         </div>
       </div>
       {% empty %}<div class="text-body-secondary text-center py-4 border rounded-3">Nothing in progress.</div>{% endfor %}

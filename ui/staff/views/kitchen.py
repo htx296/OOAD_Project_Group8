@@ -67,7 +67,7 @@ def kitchen_prep_partial(request):
 @require_POST
 @staff_required("Kitchen")
 def kitchen_prep_advance(request, order_id):
-    ok, flash = kitchen_rules.advance_preparation(order_id)
+    ok, flash = kitchen_rules.advance_preparation(order_id, request.POST.get("expected", ""))
     return render(
         request,
         "staff/partials/prep_board.html",

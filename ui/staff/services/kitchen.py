@@ -39,7 +39,8 @@ def confirm_order(order_id: int) -> tuple[bool, str]:
 
 
 def reject_order(order_id: int, reason: str) -> tuple[bool, str]:
-    reason = (reason or "").strip()  # "   " counts as empty
+    # A form sends a line break as CR LF; the textarea's maxlength counts it as one character.
+    reason = (reason or "").replace("\r\n", "\n").strip()  # "   " counts as empty
     if not reason:
         return False, "Enter a reason before rejecting — the customer sees it on their order status page."
     if len(reason) > MAX_REASON_LENGTH:
@@ -78,13 +79,19 @@ def get_prep_board() -> dict:
     return {"paid": paid, "preparing": preparing, "ready": ready}
 
 
-def advance_preparation(order_id: int) -> tuple[bool, str | None]:
+def advance_preparation(order_id: int, expected_status: str) -> tuple[bool, str | None]:
+    """UC08: move the order one step forward from `expected_status`, the status shown on the pressed card.
+
+    A stale card (A2) changes nothing: "Start Preparing" must never mark an order Ready.
+    """
     became_ready = False
     with transaction.atomic():
         order = Order.objects.select_for_update().filter(order_id=order_id).first()
         if not order:
             return False, "Order not found."
         now = timezone.now()
+        if order.status != expected_status:
+            return False, f"Order state already changed ({order.status})."
         if order.status == OrderStatus.PAID:
             order.status = OrderStatus.PREPARING
             order.preparing_at = now

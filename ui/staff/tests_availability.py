@@ -177,16 +177,39 @@ class AvailabilityViewTests(AvailabilityTestBase):
         self.latte.refresh_from_db()
         self.assertTrue(self.latte.is_available)
 
-    def test_toggle_unknown_item_is_404(self):
+    def test_toggle_unknown_item_refreshes_the_list(self):
         resp = self.kitchen.post(reverse("staff:availability_toggle", args=[999999]), {"available": "on"})
-        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["HX-Retarget"], "#avail-list")
+        self.assertContains(resp, "no longer on the menu")
 
-    def test_toggle_hidden_item_is_404_and_unchanged(self):
+    def test_toggle_hidden_item_is_refused_and_list_reloads_with_filters(self):
+        # UC09 A1: reject the change and refresh the list.
         Category.objects.filter(pk=self.tea_cat.pk).update(is_active=False)
-        resp = self.kitchen.post(reverse("staff:availability_toggle", args=[self.green_tea.item_id]), {})
-        self.assertEqual(resp.status_code, 404)
+        resp = self.kitchen.post(reverse("staff:availability_toggle", args=[self.green_tea.item_id]), {"q": "lat"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["HX-Reswap"], "innerHTML")
+        self.assertEqual([i["name"] for i in resp.context["items"]], ["Latte"])
+        self.assertContains(resp, 'id="sold-out-badge"')
         self.green_tea.refresh_from_db()
         self.assertTrue(self.green_tea.is_available)
+
+    def test_toggle_updates_the_sold_out_count_in_the_header(self):
+        resp = self.kitchen.post(reverse("staff:availability_toggle", args=[self.latte.item_id]), {})
+        self.assertContains(resp, 'hx-swap-oob="true">2&nbsp;sold&nbsp;out')
+
+    def test_choosing_the_current_status_writes_nothing(self):
+        before = MenuItem.objects.get(pk=self.latte.pk).updated_at
+        self.assertIsNotNone(rules.set_availability(self.latte.item_id, True))
+        self.assertEqual(MenuItem.objects.get(pk=self.latte.pk).updated_at, before)
+
+    def test_superscript_digit_category_does_not_crash(self):
+        resp = self.kitchen.get(reverse("staff:availability_list"), {"cat": "\u00b2"})
+        self.assertEqual(resp.status_code, 200)
+
+    def test_list_has_a_heading_per_category(self):
+        resp = self.kitchen.get(reverse("staff:availability_list"))
+        self.assertContains(resp, "<h2", count=2)
 
     def test_toggle_needs_post(self):
         resp = self.kitchen.get(reverse("staff:availability_toggle", args=[self.latte.item_id]))

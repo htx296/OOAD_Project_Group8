@@ -35,8 +35,12 @@ def list_items(q: str = "", cat: str = "") -> list[dict]:
     q = (q or "").strip()
     if q:
         qs = qs.filter(name__icontains=q)  # case-insensitive "contains"
-    if (cat or "").isdigit():  # ignore a missing or garbage value instead of crashing
-        qs = qs.filter(category_id=int(cat))
+    try:
+        cat_id = int(cat)
+    except (TypeError, ValueError):
+        cat_id = None  # ignore a missing or garbage value instead of crashing
+    if cat_id is not None:
+        qs = qs.filter(category_id=cat_id)
     qs = qs.order_by("category__display_order", "category_id", "item_id")
     return [_serialize_item(item) for item in qs]
 
@@ -60,10 +64,11 @@ def set_availability(item_id: int, available: bool) -> dict | None:
     """Mark one item Available / Sold Out. Return the item for its card, or None if not found."""
     # update() is one atomic UPDATE ... WHERE. It does not run save(), so the
     # auto_now field `updated_at` is not touched by itself: we set it here.
-    changed = _visible_items().filter(item_id=item_id).update(
+    # exclude(): choosing the current status changes nothing (UC09 A2).
+    _visible_items().filter(item_id=item_id).exclude(is_available=available).update(
         is_available=available, updated_at=timezone.now()
     )
-    if changed == 0:
+    item = _visible_items().select_related("category").filter(item_id=item_id).first()
+    if item is None:
         return None  # unknown item, or hidden item/category
-    item = MenuItem.objects.select_related("category").get(item_id=item_id)
     return _serialize_item(item)

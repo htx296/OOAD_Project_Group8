@@ -1,4 +1,10 @@
+{% load cafe %}
+{% regroup items by category as groups %}
+{% for group in groups %}
+<h2 class="h6 text-uppercase text-body-secondary fw-semibold {% if not forloop.first %}mt-4{% endif %} mb-2">{{ group.grouper }}</h2>
 <div class="row g-3 row-cols-1 row-cols-md-2 row-cols-xxl-3">
-  {% for i in items %}<div class="col">{% include "staff/partials/availability_card.html" %}</div>
-  {% empty %}<div class="col-12"><div class="empty-state" role="status"><i class="bi bi-search" aria-hidden="true"></i><div class="title">No Items Found</div><p class="mb-0">Try a different name or choose All Categories.</p></div></div>{% endfor %}
+  {% for i in group.list %}<div class="col">{% include "staff/partials/availability_card.html" %}</div>{% endfor %}
 </div>
+{% empty %}
+<div class="empty-state" role="status"><i class="bi bi-search" aria-hidden="true"></i><div class="title">No Items Found</div><p class="mb-0">Try a different name or choose All Categories.</p></div>
+{% endfor %}

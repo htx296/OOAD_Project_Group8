@@ -1,5 +1,4 @@
 """Kitchen page: Available / Sold Out (UC09). The rules live in staff/services/availability.py."""
-from django.http import HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
@@ -34,6 +33,17 @@ def availability_list(request):
 def availability_toggle(request, item_id):
     # An unchecked checkbox sends nothing, so only "on" means Available.
     item = rules.set_availability(item_id, request.POST.get("available") == "on")
+    sold_out_count, _total = rules.get_counts()
+    ctx = {"i": item, "sold_out_count": sold_out_count}
     if item is None:
-        return HttpResponse("Item not found", status=404)
-    return render(request, "staff/partials/availability_card.html", {"i": item})
+        # UC09 A1: the Manager hid the item. Reject the change and send the list again.
+        ctx.update(
+            items=rules.list_items(request.POST.get("q", ""), request.POST.get("cat", "")),
+            flash="That item is no longer on the menu, so nothing was changed. The list is up to date now.",
+            flash_type="danger",
+        )
+    response = render(request, "staff/partials/availability_result.html", ctx)
+    if item is None:
+        response["HX-Retarget"] = "#avail-list"
+        response["HX-Reswap"] = "innerHTML"
+    return response

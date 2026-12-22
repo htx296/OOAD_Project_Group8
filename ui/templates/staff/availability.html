@@ -3,7 +3,7 @@
 {% block title %}Item Availability{% endblock %}
 {% block page_title %}Item Availability{% endblock %}
 {% block page_subtitle %}Mark items as Available or Sold Out{% endblock %}
-{% block header_actions %}<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle tnum">{{ sold_out_count }}&nbsp;sold&nbsp;out</span>{% endblock %}
+{% block header_actions %}{% include "staff/partials/sold_out_badge.html" %}{% endblock %}
 {% block content %}
 <div class="alert alert-info d-flex align-items-start gap-2 py-2"><i class="bi bi-info-circle-fill mt-1" aria-hidden="true"></i><span>Only availability can be changed here. Menu details are managed by the Manager.</span></div>
 

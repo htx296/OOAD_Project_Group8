@@ -2,6 +2,8 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from unittest.mock import patch
+
 from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -17,6 +19,9 @@ from staff.services.waiter import (
     reassign_open_tasks,
     retry_waiting_orders,
 )
+
+
+from staff.services import waiter as waiter_rules
 
 
 class WaiterTestBase(TestCase):
@@ -144,7 +149,33 @@ class AutomaticAssignmentTests(WaiterTestBase):
         self.assertIsNone(self._waiter_of(order))
 
 
+class LoginAssignmentTests(WaiterTestBase):
+    def test_waiting_order_is_assigned_at_login(self):
+        order = self._ready_order()
+        self.client.post(reverse("staff:login"), {"username": "waiter.lan", "password": self.PASSWORD})
+        self.assertEqual(self._waiter_of(order), self.lan)
+
+    def test_served_today_counts_only_today(self):
+        for when in (timezone.now(), timezone.now() - timedelta(days=2)):
+            order = self._assigned_order(self.lan)
+            ServiceEvent.objects.filter(order=order).update(served_at=when)
+        self.assertEqual(get_waiter_tasks(self.lan)["served_today"], 1)
+
+
 class LoadBalancingTests(WaiterTestBase):
+    def test_next_waiter_is_tried_when_the_first_choice_just_left(self):
+        # UC10 A5
+        self._sign_in(self.lan)
+        self._sign_in(self.khoa)
+        order = self._ready_order()
+        real = waiter_rules._lock_if_on_duty
+
+        def lan_just_left(staff_id):
+            return None if staff_id == self.lan.staff_id else real(staff_id)
+
+        with patch.object(waiter_rules, "_lock_if_on_duty", side_effect=lan_just_left):
+            self.assertEqual(assign_waiter_if_unassigned(order.order_id), self.khoa)
+
     def test_waiter_with_fewest_open_tasks_gets_the_order(self):
         self._sign_in(self.lan)
         self._sign_in(self.khoa)
@@ -317,6 +348,7 @@ class WaiterScreenAndAuthorizationTests(WaiterTestBase):
         self.assertIsNone(ServiceEvent.objects.get(order=order).served_at)
 
     def test_lan_cannot_serve_khoas_order_through_the_page(self):
+        self._sign_in(self.khoa)  # otherwise Lan's login would move the task to Lan
         order = self._assigned_order(self.khoa)
         client = self._login("waiter.lan")
         response = client.post(reverse("staff:waiter_serve", args=[order.pk]), HTTP_HX_REQUEST="true")
@@ -350,10 +382,10 @@ class WaiterScreenAndAuthorizationTests(WaiterTestBase):
         self.assertFalse(ok)
 
     def test_unassigned_ready_orders_appear_on_the_waiter_screen(self):
+        client = self._login("waiter.lan")  # before the orders: logging in assigns waiting ones
         unassigned = self._ready_order(minutes_ago=10)
         no_event = self._ready_order(with_event=False, minutes_ago=8)
         own = self._assigned_order(self.lan, minutes_ago=5)
-        client = self._login("waiter.lan")
 
         response = client.get(reverse("staff:waiter_tasks"))
 
@@ -365,9 +397,9 @@ class WaiterScreenAndAuthorizationTests(WaiterTestBase):
         self.assertContains(response, "Unassigned")
 
     def test_unassigned_order_has_no_serve_button_but_own_order_has(self):
+        client = self._login("waiter.lan")  # before the orders: logging in assigns waiting ones
         unassigned = self._ready_order()
         own = self._assigned_order(self.lan)
-        client = self._login("waiter.lan")
         response = client.get(reverse("staff:waiter_tasks_partial"))
         self.assertNotContains(response, reverse("staff:waiter_serve", args=[unassigned.pk]))
         self.assertContains(response, reverse("staff:waiter_serve", args=[own.pk]))

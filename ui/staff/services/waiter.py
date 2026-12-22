@@ -1,4 +1,6 @@
 """Waiter rules: who serves which order (UC10)."""
+from datetime import datetime, time, timedelta
+
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
@@ -29,30 +31,50 @@ def assign_waiter_if_unassigned(order_id: int, exclude_staff_id: int | None = No
 
     exclude_staff_id: never pick this person (used for a Waiter who is just leaving).
     """
-    now = timezone.now()
-    chosen = (
-        _on_duty_waiters()
-        .exclude(staff_id=exclude_staff_id)  # exclude(staff_id=None) removes nobody
-        .distinct()
-        .annotate(
-            open_tasks=Count(
-                "service_events",
-                filter=Q(service_events__served_at__isnull=True),
-                distinct=True,
-            )
+    with transaction.atomic():
+        # Lock the task, so two assignment attempts for it run one after the other.
+        task = (
+            ServiceEvent.objects.select_for_update()
+            .filter(order_id=order_id, waiter__isnull=True, served_at__isnull=True)
+            .first()
         )
-        .order_by("open_tasks", "staff_id")
-        .first()
-    )
-    if not chosen:
+        if task is None:
+            return None  # no task, or somebody took it already
+
+        candidate_ids = list(
+            _on_duty_waiters()
+            .exclude(staff_id=exclude_staff_id)  # exclude(staff_id=None) removes nobody
+            .annotate(
+                open_tasks=Count(
+                    "service_events",
+                    filter=Q(service_events__served_at__isnull=True),
+                    distinct=True,
+                )
+            )
+            .order_by("open_tasks", "staff_id")
+            .values_list("staff_id", flat=True)
+        )
+        # The join on sessions can list a person once per session: keep the first, in order.
+        for staff_id in dict.fromkeys(candidate_ids):
+            chosen = _lock_if_on_duty(staff_id)
+            if chosen is None:
+                continue  # left a moment ago: try the next Waiter (UC10 A5)
+            # Conditional UPDATE: it only succeeds while nobody else took the task first.
+            updated = ServiceEvent.objects.filter(
+                order_id=order_id,
+                waiter__isnull=True,
+                served_at__isnull=True,
+            ).update(waiter=chosen, assigned_at=timezone.now())
+            return chosen if updated else None
+    return None
+
+
+def _lock_if_on_duty(staff_id: int) -> StaffAccount | None:
+    """Lock this account and return it if it still is an on-duty Waiter, else None."""
+    account = StaffAccount.objects.select_for_update().filter(staff_id=staff_id).first()
+    if account is None or not _on_duty_waiters().filter(staff_id=staff_id).exists():
         return None
-    # Conditional UPDATE: it only succeeds while nobody else took the task first (race-safe).
-    updated = ServiceEvent.objects.filter(
-        order_id=order_id,
-        waiter__isnull=True,
-        served_at__isnull=True,
-    ).update(waiter=chosen, assigned_at=now)
-    return chosen if updated else None
+    return account
 
 
 def get_waiter_tasks(waiter: StaffAccount) -> dict:
@@ -72,9 +94,12 @@ def get_waiter_tasks(waiter: StaffAccount) -> dict:
         event = getattr(order, "service_event", None)
         task["unassigned"] = event is None or event.waiter_id is None
         tasks.append(task)
+    # Start and end of today computed in Python: MySQL date functions need time zone tables.
+    day_start = timezone.make_aware(datetime.combine(timezone.localdate(), time.min))
     served_today = ServiceEvent.objects.filter(
         waiter=waiter,
-        served_at__date=timezone.localdate(),
+        served_at__gte=day_start,
+        served_at__lt=day_start + timedelta(days=1),
     ).count()
     return {
         "tasks": tasks,

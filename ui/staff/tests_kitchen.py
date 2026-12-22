@@ -281,3 +281,28 @@ class RejectOrderViewTests(RejectOrderTestBase):
         # The message does not echo the reason today, but this guards against it being added unescaped.
         resp = self._post_reject(self.order.order_id, "<b>bold</b>")
         self.assertNotContains(resp, "<b>bold</b>")
+
+
+class StaleCardTests(RejectOrderTestBase):
+    """UC08 A2: a button on an out-of-date card must not move the order further."""
+
+    def test_start_preparing_on_a_preparing_order_changes_nothing(self):
+        order = self._make_order("req_stale", status=OrderStatus.PREPARING)
+        resp = self.client.post(
+            reverse("staff:kitchen_prep_advance", args=[order.order_id]), {"expected": "Paid"}
+        )
+        order.refresh_from_db()
+        self.assertEqual(order.status, OrderStatus.PREPARING)
+        self.assertEqual(resp.context["flash_type"], "danger")
+
+    def test_missing_expected_status_changes_nothing(self):
+        order = self._make_order("req_stale_2", status=OrderStatus.PAID)
+        self.client.post(reverse("staff:kitchen_prep_advance", args=[order.order_id]))
+        order.refresh_from_db()
+        self.assertEqual(order.status, OrderStatus.PAID)
+
+    def test_line_breaks_count_once_in_the_reason_length(self):
+        reason = "a\r\n" * 100 + "b" * 55  # 255 characters as the textarea counts them
+        ok, _ = kitchen_rules.reject_order(self.order.order_id, reason)
+        self.assertTrue(ok)
+
