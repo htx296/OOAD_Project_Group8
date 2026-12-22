@@ -12,12 +12,15 @@
   {% block topbar %}
   <header class="customer-topbar px-3 pb-2 d-flex align-items-center gap-2">
     <span class="d-inline-grid rounded-3 bg-primary text-white flex-shrink-0" style="width:36px;height:36px;place-items:center"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i></span>
+    {# order-last: shown at the right end. Kept apart from topbar_right so a merge does not drop it. #}
+    {% block my_orders %}
+    <a href="{% url 'ordering:status' %}" class="btn btn-outline-secondary order-last ms-auto rounded-pill d-inline-flex align-items-center gap-1 px-3" style="min-height:44px"><i class="bi bi-receipt" aria-hidden="true"></i> My Orders</a>
+    {% endblock %}
     <div class="lh-sm min-w-0">
       <div class="fw-bold" translate="no">QR Cafe</div>
       <small class="text-body-secondary">Table&nbsp;{{ table.number }}</small>
     </div>
     {% block topbar_right %}
-    <a href="{% url 'ordering:status' %}" class="btn btn-outline-secondary ms-auto rounded-pill d-inline-flex align-items-center gap-1 px-3" style="min-height:44px"><i class="bi bi-receipt" aria-hidden="true"></i> My Orders</a>
     {% endblock %}
   </header>
   {% endblock %}

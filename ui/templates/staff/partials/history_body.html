@@ -1,0 +1,83 @@
+{% load cafe %}
+{% if release_warning %}
+<div class="alert alert-warning" role="alert">
+  <p class="mb-2">{% if new_visit %}Another customer is using table {{ release_table_number }} now. {% endif %}{% if unpaid_ids %}Table {{ release_table_number }} has unpaid order{{ unpaid_ids|pluralize }} {% for id in unpaid_ids %}#{{ id }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
+  <button type="button" class="btn btn-sm btn-outline-dark"
+          hx-post="{% url 'staff:release_table' release_table_id %}" hx-target="#history-release-warning" hx-swap="innerHTML" hx-vals="{{ release_values }}"
+          data-confirm="Release table {{ release_table_number }}{% if unpaid_ids %} with unpaid order{{ unpaid_ids|pluralize }} {% for id in unpaid_ids %}#{{ id }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}?"
+          data-confirm-title="{% if unpaid_ids %}Release Unpaid Table?{% else %}Release Table?{% endif %}" data-confirm-label="Release Table">Release table</button>
+</div>
+{% else %}
+<section id="history-results" class="card border-0 shadow-sm" aria-labelledby="h-results"
+         {% if refresh %}hx-get="{{ refresh_url }}" hx-trigger="every 5s, historyRetry" hx-swap="outerHTML" hx-request='{"timeout": 10000}'{% endif %}>
+  <h2 class="visually-hidden" id="h-results">Results</h2>
+  {% if errors %}
+  <div class="alert alert-danger m-3" role="alert">
+    {% for field, message in errors.items %}<p id="h-error-{{ field }}" class="mb-0">{{ message }}</p>{% endfor %}
+  </div>
+  {% endif %}
+  {% if locked_tables %}
+  <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2">
+    <span class="small fw-semibold">Tables in use without an order in this list:</span>
+    {% for t in locked_tables %}
+    <button type="button" class="btn btn-sm btn-outline-dark btn-release"
+            hx-post="{% url 'staff:release_table' t.table_id %}" hx-target="#history-release-warning" hx-swap="innerHTML"
+            hx-vals="{{ t.release_values }}"
+            {% if t.unpaid_ids %}
+            data-confirm="Release table {{ t.table }} with unpaid order{{ t.unpaid_ids|pluralize }} {% for id in t.unpaid_ids %}#{{ id }}{% if not forloop.last %}, {% endif %}{% endfor %}?"
+            data-confirm-title="Release Unpaid Table?" data-confirm-label="Release Table"
+            {% endif %}
+            aria-label="Release table {{ t.table }}"><i class="bi bi-unlock" aria-hidden="true"></i> Release table {{ t.table }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table table-hover table-stack table-history align-middle mb-0">
+      <thead class="table-light"><tr><th scope="col">Order</th><th scope="col">Table</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col" class="text-end">Total</th><th scope="col">Time</th><th scope="col"><span class="visually-hidden">Actions</span></th><th scope="col"><span class="visually-hidden">Table lock</span></th></tr></thead>
+      <tbody>
+        {% for o in orders %}
+        <tr class="hist-row">
+          <td class="fw-semibold cell-main tnum c-id">#{{ o.id }}</td>
+          <td data-label="Table" class="tnum c-table">{{ o.table }}{% if o.table_locked %} <span class="badge text-bg-warning-subtle border border-warning-subtle text-warning-emphasis ms-1 fw-semibold">In use</span>{% endif %}</td>
+          <td data-label="Status" class="c-status"><span class="badge status {{ o.status|status_class }}">{{ o.status }}</span></td>
+          <td data-label="Payment" class="c-pay">{{ o.payment_method|default:"—" }}</td>
+          <td class="text-end price c-total" data-label="Total">{{ o.total|vnd }}</td>
+          <td class="text-body-secondary tnum c-time" data-label="Time">{{ o.when }}</td>
+          <td class="text-end cell-actions c-go"><a class="btn btn-sm btn-outline-primary stretched-link" href="{% url 'staff:history_detail' o.id %}{% if history_qs %}?{{ history_qs }}{% endif %}" aria-label="View details of order {{ o.id }}"><span class="go-label">View Details</span><i class="bi bi-chevron-right go-chevron" aria-hidden="true"></i></a></td>
+          <td class="text-end c-rel" data-label="Table lock">
+            {% if o.table_locked %}
+            <button type="button" class="btn btn-sm btn-outline-dark position-relative btn-release"
+                    hx-post="{% url 'staff:release_table' o.table_id %}" hx-target="#history-release-warning" hx-swap="innerHTML"
+                    hx-vals="{{ o.release_values }}"
+                    {% if o.unpaid_ids %}
+                    data-confirm="Release table {{ o.table }} with unpaid order{{ o.unpaid_ids|pluralize }} {% for id in o.unpaid_ids %}#{{ id }}{% if not forloop.last %}, {% endif %}{% endfor %}?"
+                    data-confirm-title="Release Unpaid Table?" data-confirm-label="Release Table"
+                    {% endif %}
+                    aria-label="Release table {{ o.table }}"><i class="bi bi-unlock" aria-hidden="true"></i> Release table</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        {% if not errors %}
+        <tr><td colspan="8" class="cell-empty"><div class="empty-state" role="status">
+          <i class="bi bi-receipt" aria-hidden="true"></i><div class="title">No Orders Found</div>
+          {% if filtered %}<p class="mb-3">No orders match these filters. Widen the date range or reset the filters.</p><a href="{% url 'staff:history' %}" class="btn btn-outline-primary btn-touch">Reset Filters</a>
+          {% else %}<p class="mb-0">No orders have been placed today.</p>{% endif %}
+        </div></td></tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <small class="text-body-secondary d-block">A table stays locked for its first phone until the Cashier chooses <b>Release table</b> (customer has paid and left) or 2&nbsp;hours pass without activity.</small>
+    <small class="text-body-secondary tnum" aria-live="polite">{% if total_rows %}Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ total_rows }}&nbsp;orders{% else %}0&nbsp;orders{% endif %}</small>
+    {% if previous_url or next_url %}
+    <nav class="d-flex gap-2" aria-label="History pages">
+      {% if previous_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ previous_url }}">Previous</a>{% endif %}
+      {% if next_url %}<a class="btn btn-sm btn-outline-secondary" href="{{ next_url }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </div>
+</section>
+{% endif %}

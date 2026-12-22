@@ -556,7 +556,7 @@ class HistoryAndReleaseTableTests(TestCase):
         self.assertContains(hist, release_url)
 
         # Release table closes active session and sets Table.status back to Available.
-        rel = self.client.post(release_url, {"qs": "status=Pending"}, HTTP_HX_REQUEST="true")
+        rel = self.client.post(release_url, {"qs": "status=Pending", "confirmed": str(self.order.order_id)}, HTTP_HX_REQUEST="true")
         self.assertEqual(rel.status_code, 204)
         self.assertEqual(rel.headers["HX-Redirect"], f"{reverse('staff:history')}?status=Pending")
 
@@ -570,7 +570,7 @@ class HistoryAndReleaseTableTests(TestCase):
         # Phone B can now scan QR and enter menu.
         phone_b = Client()
         scan_resp = phone_b.get(reverse("ordering:scan", args=[self.table.table_token]))
-        self.assertRedirects(scan_resp, reverse("ordering:menu"), fetch_redirect_response=False)
+        self.assertRedirects(scan_resp, reverse("ordering:contact"), fetch_redirect_response=False)
 
     def test_history_detail_renders_db_order_and_404_for_missing(self):
         detail = self.client.get(reverse("staff:history_detail", args=[self.order.order_id]))

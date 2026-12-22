@@ -22,6 +22,7 @@ urlpatterns = [
     path("cashier/body/", cashier.cashier_partial, name="cashier_partial"),
     path("cashier/<int:order_id>/confirm/", cashier.cashier_confirm, name="cashier_confirm"),
     path("history/", history.history, name="history"),
+    path("history/list/", history.history_partial, name="history_partial"),
     path("history/release/<int:table_id>/", history.release_table, name="release_table"),
     path("history/<int:order_id>/", history.history_detail, name="history_detail"),
     # Waiter

@@ -9,6 +9,7 @@ from datetime import timedelta
 from decimal import Decimal
 from functools import wraps
 import logging
+import re
 import secrets
 
 from django.conf import settings
@@ -50,6 +51,12 @@ SESSION_TOUCH_INTERVAL_SECONDS = 60
 MAX_ITEM_QTY = 20
 MAX_NOTE_LEN = 255
 ZERO_AMOUNT = Decimal("0.00")
+CONTACT_RETENTION_DAYS = 7
+MAX_CONTACT_NAME_LEN = 60
+MIN_PHONE_DIGITS = 7
+PHONE_PATTERN = re.compile(r"\+?[0-9][0-9 .()-]{6,18}")
+# Pages that refresh by themselves: they do not prove that somebody is still using the phone.
+AUTOMATIC_PAGES = {"ordering:status_tracker"}
 
 
 def normalize_note(raw: str | None) -> str:
@@ -58,6 +65,28 @@ def normalize_note(raw: str | None) -> str:
 
 
 # ------------------------------------------------------------ Session (basic)
+def _idle_cutoff(now):
+    return now - timedelta(minutes=settings.TABLE_LOCK_TIMEOUT_MINUTES)
+
+
+def _end_idle_visit(session: TableSession) -> bool:
+    """End one visit after 2 hours without activity and free its table. False if it was used meanwhile."""
+    now = timezone.now()
+    with transaction.atomic():
+        # Lock the table first, like acquire_table_lock, so a new scan and this function take turns.
+        table = Table.objects.select_for_update().get(pk=session.table_id)
+        ended = TableSession.objects.filter(
+            pk=session.pk, is_active=True, last_activity__lte=_idle_cutoff(now),
+        ).update(is_active=False, locked_by=None, ended_at=now)
+        if not ended:
+            return False
+        still_used = TableSession.objects.filter(table=table, is_active=True).exists()
+        if table.status == TableStatus.OCCUPIED and not still_used:
+            table.status = TableStatus.AVAILABLE
+            table.save(update_fields=["status"])
+        return True
+
+
 def get_active_table_session(request) -> TableSession | None:
     """Validate both table_session and device_token against an active non-expired session."""
     sid = request.COOKIES.get(TABLE_SESSION_COOKIE)
@@ -77,26 +106,13 @@ def get_active_table_session(request) -> TableSession | None:
         return None
 
     now = timezone.now()
-    cutoff = now - timedelta(minutes=settings.TABLE_LOCK_TIMEOUT_MINUTES)
-    if session.last_activity <= cutoff:
-        with transaction.atomic():
-            TableSession.objects.filter(
-                table_session_id=session.table_session_id,
-                is_active=True,
-            ).update(is_active=False, locked_by=None, ended_at=now)
-            has_other_active = TableSession.objects.filter(
-                table_id=session.table_id,
-                is_active=True,
-            ).exists()
-            if not has_other_active and session.table.status == TableStatus.OCCUPIED:
-                Table.objects.filter(
-                    table_id=session.table_id,
-                    status=TableStatus.OCCUPIED,
-                ).update(status=TableStatus.AVAILABLE)
+    if session.last_activity <= _idle_cutoff(now):
+        _end_idle_visit(session)
         return None
 
-    # Throttle last_activity writes to avoid hitting the DB on every 5s HTMX poll.
-    if (now - session.last_activity).total_seconds() > SESSION_TOUCH_INTERVAL_SECONDS:
+    # Save the time at most once a minute, and only when the customer did something.
+    automatic = request.resolver_match.view_name in AUTOMATIC_PAGES
+    if not automatic and (now - session.last_activity).total_seconds() > SESSION_TOUCH_INTERVAL_SECONDS:
         session.last_activity = now
         session.save(update_fields=["last_activity"])
     return session
@@ -146,10 +162,9 @@ def acquire_table_lock(
             raise Table.DoesNotExist("Table not found or inactive")
 
         now = timezone.now()
-        cutoff = now - timedelta(minutes=settings.TABLE_LOCK_TIMEOUT_MINUTES)
+        cutoff = _idle_cutoff(now)
 
         # Lazy-expire idle sessions past the 2-hour safety-net timeout.
-        # TODO Phase 2 (BL-01): bổ sung APScheduler dọn nền.
         TableSession.objects.filter(
             table=table,
             is_active=True,
@@ -165,9 +180,6 @@ def acquire_table_lock(
             if device_token and active.locked_by == device_token:
                 active.last_activity = now
                 active.save(update_fields=["last_activity"])
-                if table.status != TableStatus.OCCUPIED:
-                    table.status = TableStatus.OCCUPIED
-                    table.save(update_fields=["status"])
                 return "RESUMED", table, active, device_token
             return "LOCKED_BY_OTHER", table, None, ""
 
@@ -179,9 +191,22 @@ def acquire_table_lock(
             is_active=True,
             last_activity=now,
         )
-        table.status = TableStatus.OCCUPIED
-        table.save(update_fields=["status"])
         return "ACQUIRED", table, session, new_device_token
+
+
+def save_contact(session: TableSession, name: str, phone: str) -> str | None:
+    """UC01: save the optional name and phone. Return a message if something is wrong."""
+    name, phone = name.strip(), phone.strip()
+    if len(name) > MAX_CONTACT_NAME_LEN:
+        return f"The name can have at most {MAX_CONTACT_NAME_LEN} characters."
+    if phone and (not PHONE_PATTERN.fullmatch(phone) or sum(c.isdigit() for c in phone) < MIN_PHONE_DIGITS):
+        return "Enter a phone number such as 0901 234 567, or leave it empty."
+    TableSession.objects.filter(pk=session.pk, is_active=True).update(
+        contact_name=name or None,
+        contact_phone=phone or None,
+        contact_saved_at=timezone.now() if name or phone else None,
+    )
+    return None
 
 
 def serialize_table(session: TableSession) -> dict:
@@ -329,24 +354,29 @@ def update_cart_item(
     cart_item_id: int,
     delta: int | None = None,
     note: str | None = None,
-) -> bool:
+) -> str | None:
+    """Change the quantity or the note of one line. Return a message if the quantity is not allowed."""
     line = (
         CartItem.objects.select_related("cart")
         .filter(cart_item_id=cart_item_id, cart__table_session=session)
         .first()
     )
     if not line:
-        return False
+        return None
+    error = None
     update_fields = []
     if delta is not None:
-        line.quantity = max(1, min(MAX_ITEM_QTY, line.quantity + delta))
-        update_fields.append("quantity")
+        if 1 <= line.quantity + delta <= MAX_ITEM_QTY:
+            line.quantity += delta
+            update_fields.append("quantity")
+        else:
+            error = f"Quantity must be between 1 and {MAX_ITEM_QTY}."
     if note is not None:
         line.notes = normalize_note(note)
         update_fields.append("notes")
     if update_fields:
         line.save(update_fields=update_fields)
-    return True
+    return error
 
 
 def remove_cart_item(session: TableSession, cart_item_id: int) -> str | None:
@@ -363,10 +393,13 @@ def remove_cart_item(session: TableSession, cart_item_id: int) -> str | None:
 
 
 # ---------------------------------------------------------------------- Order
-def submit_order(session: TableSession, request_id: str | None) -> tuple[Order | None, str | None]:
+def submit_order(
+    session: TableSession, request_id: str | None, shown_total: str | None = None,
+) -> tuple[Order | None, str | None]:
     """Atomically convert the active session cart into a Pending Order with snapshots.
 
     Uses UNIQUE orders.request_id for idempotent double-submit protection.
+    shown_total is the total on the page the customer submitted, such as "90000.00".
     """
     req_id = (request_id or "").strip()
     if not req_id or len(req_id) > 64:
@@ -378,9 +411,20 @@ def submit_order(session: TableSession, request_id: str | None) -> tuple[Order |
 
     try:
         with transaction.atomic():
+            # Lock the table first, like Release table does: then either the Cashier sees this order,
+            # or we see that the visit has ended. Never an order on an ended visit.
+            Table.objects.select_for_update().get(pk=session.table_id)
+            if not TableSession.objects.filter(pk=session.pk, is_active=True).exists():
+                return None, "Your visit has ended. Please scan the QR code on your table again."
+
             cart = Cart.objects.select_for_update().filter(table_session=session).first()
             if not cart:
                 return None, "Your cart is empty."
+
+            # The same form may have been sent twice, and the first one finished while we waited.
+            existing = Order.objects.filter(request_id=req_id, table_session=session).first()
+            if existing:
+                return existing, None
 
             lines = list(
                 CartItem.objects.select_related("item__category")
@@ -396,6 +440,15 @@ def submit_order(session: TableSession, request_id: str | None) -> tuple[Order |
                         None,
                         f"{line.item.name} is no longer available. Please remove it from your cart.",
                     )
+
+            # The customer must see a new price before ordering: update the cart and ask again.
+            changed = [line for line in lines if line.unit_price != line.item.price]
+            if changed:
+                for line in changed:
+                    line.unit_price = line.item.price
+                    line.save(update_fields=["unit_price"])
+                names = ", ".join(dict.fromkeys(line.item.name for line in changed))
+                return None, f"The price changed: {names}. Check the new total, then submit again."
 
             total = ZERO_AMOUNT
             pending_items = []
@@ -413,6 +466,10 @@ def submit_order(session: TableSession, request_id: str | None) -> tuple[Order |
                         subtotal,
                     )
                 )
+
+            # An old page (Back button, second tab) may still show another total.
+            if shown_total is not None and shown_total != f"{total:.2f}":
+                return None, "Your cart or a price changed. Check the new total, then submit again."
 
             order = Order.objects.create(
                 table=session.table,
@@ -450,10 +507,7 @@ def submit_order(session: TableSession, request_id: str | None) -> tuple[Order |
 
 # -------------------------------------------------------------------- Payment
 def lazy_expire_if_needed(order: Order) -> bool:
-    """Cancel an overdue Awaiting Payment order lazily on access.
-
-    TODO Phase 2 (BL-01): bổ sung APScheduler quét nền mỗi 15 giây.
-    """
+    """Cancel this order if its payment time is over. Return True if the order is Cancelled."""
     now = timezone.now()
     if (
         order.status == OrderStatus.AWAITING_PAYMENT
@@ -461,6 +515,7 @@ def lazy_expire_if_needed(order: Order) -> bool:
         and now >= order.payment_deadline
     ):
         with transaction.atomic():
+            # Only an order that is still unpaid is cancelled; a payment that was faster wins.
             updated = Order.objects.filter(
                 order_id=order.order_id,
                 status=OrderStatus.AWAITING_PAYMENT,
@@ -471,8 +526,7 @@ def lazy_expire_if_needed(order: Order) -> bool:
                     order_id=order.order_id,
                     status=PaymentStatus.PENDING,
                 ).update(status=PaymentStatus.CANCELLED)
-                order.status = OrderStatus.CANCELLED
-                return True
+        order.refresh_from_db(fields=["status"])
     return order.status == OrderStatus.CANCELLED
 
 
@@ -545,17 +599,18 @@ def process_customer_payment(
 # ------------------------------------------------- Work without a click (run_jobs)
 def expire_unpaid_orders() -> int:
     """UC05: cancel every Awaiting Payment order after its payment_deadline. Return how many."""
-    # TODO Person 2: same rule as lazy_expire_if_needed, for all orders. Also cancel the pending payment.
-    return 0
+    late = Order.objects.filter(status=OrderStatus.AWAITING_PAYMENT, payment_deadline__lte=timezone.now())
+    return sum(lazy_expire_if_needed(order) for order in late)
 
 
 def release_idle_tables() -> int:
     """UC01: end visits after TABLE_LOCK_TIMEOUT_MINUTES without activity, free the table. Return how many."""
-    # TODO Person 2: same rule as get_active_table_session, for all tables.
-    return 0
+    idle = TableSession.objects.filter(is_active=True, last_activity__lte=_idle_cutoff(timezone.now()))
+    return sum(_end_idle_visit(session) for session in idle)
 
 
 def delete_old_contacts() -> int:
     """UC01: delete name and phone 7 days after contact_saved_at. Return how many."""
-    # TODO Person 2
-    return 0
+    limit = timezone.now() - timedelta(days=CONTACT_RETENTION_DAYS)
+    return TableSession.objects.filter(contact_saved_at__lte=limit).update(
+        contact_name=None, contact_phone=None, contact_saved_at=None)

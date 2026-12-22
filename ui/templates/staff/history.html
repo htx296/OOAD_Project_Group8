@@ -1,50 +1,96 @@
 {% extends "staff/base_staff.html" %}
-{% comment %} Boundary: V_HistoryPage (UC12 View Order & Transaction History) — Cashier / Manager. Filters live in the query string. {% endcomment %}
-{% load cafe %}
 {% block title %}Orders &amp; Transactions{% endblock %}
 {% block page_title %}Orders &amp; Transactions{% endblock %}
 {% block page_subtitle %}Search past orders and payments{% endblock %}
 {% block content %}
-<form method="get" class="card border-0 shadow-sm mb-3" role="search" aria-label="Filter orders">
-  {% if demo_empty %}<input type="hidden" name="demo" value="empty">{% endif %}
+<form method="get" action="{% url 'staff:history' %}" class="card border-0 shadow-sm mb-3" role="search" aria-label="Filter orders">
   <div class="card-body row g-2 g-md-3 align-items-end">
-    <div class="col-6 col-md-3 col-xl"><label for="h-from" class="form-label small fw-semibold">From</label><input type="date" id="h-from" class="form-control" name="date_from" autocomplete="off" value="{{ f.date_from|default:today_iso }}"></div>
-    <div class="col-6 col-md-3 col-xl"><label for="h-to" class="form-label small fw-semibold">To</label><input type="date" id="h-to" class="form-control" name="date_to" autocomplete="off" value="{{ f.date_to|default:today_iso }}"></div>
-    <div class="col-12 col-md-3 col-xl"><label for="h-q" class="form-label small fw-semibold">Order ID</label><input type="search" inputmode="numeric" id="h-q" class="form-control" name="q" autocomplete="off" spellcheck="false" placeholder="e.g. 1052…" value="{{ f.q }}"></div>
-    <div class="col-6 col-md-3 col-xl-auto"><label for="h-status" class="form-label small fw-semibold">Status</label>
-      <select class="form-select" style="min-width:11rem" id="h-status" name="status"><option value="">All Statuses</option>{% for s in statuses %}<option {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-3 col-xl-auto"><label for="h-method" class="form-label small fw-semibold">Payment Method</label>
-      <select class="form-select" style="min-width:11.5rem" id="h-method" name="method"><option value="">All Methods</option>{% for m in methods %}<option {% if f.method == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
-    <div class="col-12 col-md-auto d-flex gap-2"><button type="submit" class="btn btn-primary btn-touch text-nowrap flex-grow-1"><i class="bi bi-search" aria-hidden="true"></i> Search Orders</button><a href="{% url 'staff:history' %}" class="btn btn-outline-secondary btn-touch d-inline-flex align-items-center">Reset</a></div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label for="h-from" class="form-label small fw-semibold">From</label>
+      <input type="{% if errors.date_from %}text{% else %}date{% endif %}" id="h-from" class="form-control" name="date_from" autocomplete="off" value="{{ f.date_from }}"
+             {% if errors.date_from %}aria-invalid="true" aria-describedby="h-error-date_from"{% endif %}>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label for="h-to" class="form-label small fw-semibold">To</label>
+      <input type="{% if errors.date_to %}text{% else %}date{% endif %}" id="h-to" class="form-control" name="date_to" autocomplete="off" value="{{ f.date_to }}"
+             {% if errors.date_to %}aria-invalid="true" aria-describedby="h-error-date_to"{% endif %}>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label for="h-q" class="form-label small fw-semibold">Order ID</label>
+      <input type="search" inputmode="numeric" id="h-q" class="form-control" name="q" autocomplete="off" spellcheck="false" placeholder="e.g. 1052" value="{{ f.q }}">
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label for="h-table" class="form-label small fw-semibold">Table</label>
+      <select class="form-select" id="h-table" name="table">
+        <option value="">All Tables</option>
+        {% if f.table and f.table not in table_numbers %}<option value="{{ f.table }}" selected>{{ f.table }}</option>{% endif %}
+        {% for n in table_numbers %}<option value="{{ n }}" {% if f.table == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label for="h-status" class="form-label small fw-semibold">Status</label>
+      <select class="form-select" id="h-status" name="status" {% if errors.status %}aria-invalid="true" aria-describedby="h-error-status"{% endif %}>
+        <option value="">All Statuses</option>
+        {% if f.status and f.status not in statuses %}<option value="{{ f.status }}" selected>{{ f.status }}</option>{% endif %}
+        {% for s in statuses %}<option {% if f.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+      <label for="h-method" class="form-label small fw-semibold">Payment Method</label>
+      <select class="form-select" id="h-method" name="method" {% if errors.method %}aria-invalid="true" aria-describedby="h-error-method"{% endif %}>
+        <option value="">All Methods</option>
+        {% if f.method and f.method not in methods %}<option value="{{ f.method }}" selected>{{ f.method }}</option>{% endif %}
+        {% for m in methods %}<option {% if f.method == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-auto ms-md-auto d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-touch text-nowrap flex-grow-1"><i class="bi bi-search" aria-hidden="true"></i> Search Orders</button>
+      <a href="{% url 'staff:history' %}" class="btn btn-outline-secondary btn-touch d-inline-flex align-items-center">Reset</a>
+    </div>
   </div>
 </form>
 
-<section class="card border-0 shadow-sm" aria-labelledby="h-results">
-  <h2 class="visually-hidden" id="h-results">Results</h2>
-  <div class="table-responsive">
-    <table class="table table-hover table-stack table-history align-middle mb-0">
-      <thead class="table-light"><tr><th scope="col">Order</th><th scope="col">Table</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col" class="text-end">Total</th><th scope="col">Time</th><th scope="col"><span class="visually-hidden">Actions</span></th><th scope="col"><span class="visually-hidden">Table lock</span></th></tr></thead>
-      <tbody>
-        {% for o in orders %}
-        <tr class="hist-row">
-          <td class="fw-semibold cell-main tnum c-id">#{{ o.id }}</td><td data-label="Table" class="tnum c-table">{{ o.table }}{% if o.table_locked %} <span class="badge text-bg-warning-subtle border border-warning-subtle text-warning-emphasis ms-1 fw-semibold">In use</span>{% endif %}</td>
-          <td data-label="Status" class="c-status"><span class="badge status {{ o.status|status_class }}">{{ o.status }}</span></td>
-          <td data-label="Payment" class="c-pay">{{ o.payment_method|default:"—" }}</td>
-          <td class="text-end price c-total" data-label="Total">{{ o.total|vnd }}</td>
-          <td class="text-body-secondary tnum c-time" data-label="Time">{{ o.when }}</td>
-          <td class="text-end cell-actions c-go"><a class="btn btn-sm btn-outline-primary stretched-link" href="{% url 'staff:history_detail' o.id %}" aria-label="View details of order {{ o.id }}"><span class="go-label">View Details</span><i class="bi bi-chevron-right go-chevron" aria-hidden="true"></i></a></td>
-        <td class="text-end c-rel" data-label="Table lock">{% if o.table_locked %}<button type="button" class="btn btn-sm btn-outline-dark position-relative btn-release" hx-post="{% url 'staff:release_table' o.table_id %}" hx-vals='{"qs": "{{ request.GET.urlencode|escapejs }}"}' hx-swap="none"
-            {% if o.unpaid %}data-confirm="Order #{{ o.id }} has not been paid yet. Release table {{ o.table }} anyway? The next customer who scans the QR code will be able to start a new session." data-confirm-title="Release Unpaid Table?" data-confirm-label="Release Table"{% endif %}
-            aria-label="Release table {{ o.table }}"><i class="bi bi-unlock" aria-hidden="true"></i> Release table</button>{% endif %}</td>
-        </tr>
-        {% empty %}<tr><td colspan="8" class="cell-empty"><div class="empty-state" role="status"><i class="bi bi-receipt" aria-hidden="true"></i><div class="title">No Orders Found</div>
-          <p class="mb-3">{% if filtered %}No orders match these filters. Widen the date range or reset the filters.{% else %}No orders have been placed yet.{% endif %}</p>{% if filtered %}<a href="{% url 'staff:history' %}" class="btn btn-outline-primary btn-touch">Reset Filters</a>{% endif %}</div></td></tr>{% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <div class="card-footer bg-white d-flex align-items-center justify-content-between flex-wrap gap-2">
-    <small class="text-body-secondary d-block">A table stays locked for its first phone until the Cashier chooses <b>Release table</b> (customer has paid and left) or 2&nbsp;hours pass without activity.</small>
-    <small class="text-body-secondary tnum" aria-live="polite">{% if total_rows %}Showing 1–{{ total_rows }} of {{ total_rows }}&nbsp;orders{% else %}0&nbsp;orders{% endif %}</small>
-  </div>
-</section>
+<div id="history-release-warning">
+  {% if release_warning %}{% include "staff/partials/history_body.html" %}{% endif %}
+</div>
+<div id="history-refresh-error" class="alert alert-warning py-2" hidden>
+  <span role="status">Could not refresh orders.</span>
+  <button type="button" id="history-retry" class="btn btn-sm btn-outline-dark ms-2">Try again</button>
+</div>
+{% include "staff/partials/history_body.html" with release_warning=False %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    {% for message in messages %}showToast('{{ message|escapejs }}');
+    {% endfor %}
+    // Choosing only a past "To" moves an untouched "From" along, instead of giving a range error.
+    const from = document.getElementById('h-from'), to = document.getElementById('h-to');
+    to.addEventListener('change', function () {
+      if (from.value === '{{ today_iso }}' && to.value && to.value < from.value) from.value = to.value;
+    });
+    const notice = document.getElementById('history-refresh-error');
+    function isRefresh(event) {
+      return event.detail.requestConfig.elt.id === 'history-results';
+    }
+    function dialogOpen() {
+      return document.body.classList.contains('modal-open');
+    }
+    document.getElementById('history-retry').addEventListener('click', function () {
+      htmx.trigger('#history-results', 'historyRetry');
+    });
+    document.body.addEventListener('htmx:beforeRequest', function (event) {
+      if (isRefresh(event) && dialogOpen()) event.preventDefault();
+    });
+    document.body.addEventListener('htmx:beforeSwap', function (event) {
+      if (isRefresh(event) && dialogOpen()) event.detail.shouldSwap = false;
+    });
+    document.body.addEventListener('htmx:afterRequest', function (event) {
+      if (!isRefresh(event)) return;
+      if (event.detail.failed || event.detail.xhr.status === 0) notice.hidden = false;
+      if (event.detail.successful) notice.hidden = true;
+    });
+  })();
+</script>
 {% endblock %}

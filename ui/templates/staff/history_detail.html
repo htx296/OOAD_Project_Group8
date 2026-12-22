@@ -3,8 +3,8 @@
 {% load cafe %}
 {% block title %}Order #{{ o.id }}{% endblock %}
 {% block page_title %}Order #{{ o.id }}{% endblock %}
-{% block page_subtitle %}Table {{ o.table }} · {{ o.created }} today{% endblock %}
-{% block header_actions %}<a href="{% url 'staff:history' %}" class="btn btn-outline-secondary btn-touch d-inline-flex align-items-center gap-1" aria-label="Back to History"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline">Back to History</span></a>{% endblock %}
+{% block page_subtitle %}Table {{ o.table }} · {{ o.date|date:"d/m/Y" }} {{ o.created }}{% endblock %}
+{% block header_actions %}<a href="{{ history_url }}" class="btn btn-outline-secondary btn-touch d-inline-flex align-items-center gap-1" aria-label="Back to History"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline">Back to History</span></a>{% endblock %}
 {% block content %}
 <div class="row g-3">
   <div class="col-lg-7">
@@ -26,9 +26,21 @@
         <dt class="col-sm-4 text-body-secondary fw-normal">Method</dt><dd class="col-sm-8">{{ payment.method }}</dd>
         <dt class="col-sm-4 text-body-secondary fw-normal">Amount</dt><dd class="col-sm-8 price tnum">{{ payment.amount|vnd }}</dd>
         <dt class="col-sm-4 text-body-secondary fw-normal">Payment Status</dt><dd class="col-sm-8">{{ payment.status }}</dd>
-        <dt class="col-sm-4 text-body-secondary fw-normal">Reference</dt><dd class="col-sm-8 mb-0 text-break">{{ payment.ref }}</dd>
+        <dt class="col-sm-4 text-body-secondary fw-normal">Reference</dt><dd class="col-sm-8 text-break">{{ payment.ref }}</dd>
+        {% if payment.confirmed_by %}
+        <dt class="col-sm-4 text-body-secondary fw-normal">Confirmed by</dt><dd class="col-sm-8 mb-0">{{ payment.confirmed_by }}</dd>
+        {% endif %}
       </dl></div>
     </div>
+    {% if contact_name or contact_phone %}
+    <div class="card border-0 shadow-sm mt-3">
+      <h2 class="card-header bg-white fw-bold py-3 h6 mb-0">Customer Contact</h2>
+      <div class="card-body"><dl class="row mb-0">
+        {% if contact_name %}<dt class="col-sm-4 text-body-secondary fw-normal">Name</dt><dd class="col-sm-8 text-break">{{ contact_name }}</dd>{% endif %}
+        {% if contact_phone %}<dt class="col-sm-4 text-body-secondary fw-normal">Phone</dt><dd class="col-sm-8 text-break">{{ contact_phone }}</dd>{% endif %}
+      </dl></div>
+    </div>
+    {% endif %}
   </div>
   <div class="col-lg-5">
     <div class="card border-0 shadow-sm">

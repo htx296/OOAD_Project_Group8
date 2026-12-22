@@ -12,8 +12,6 @@ from django.views.decorators.http import require_POST
 from ordering import services as svc
 from ordering.models import Order, OrderStatus, PaymentMethod, PaymentStatus, Table
 
-CONTACT_RETENTION_DAYS = 7
-
 TERMINAL_STATUSES = {
     OrderStatus.SERVED,
     OrderStatus.REJECTED,
@@ -51,12 +49,13 @@ def scan(request, table_token):
     try:
         lock_status, table, session, out_token = svc.acquire_table_lock(device_token, table_token)
     except Table.DoesNotExist:
-        raise Http404("Table not found")
+        return render(request, "customer/invalid_qr.html", {"table": {"number": "—"}}, status=404)
 
     if lock_status == "LOCKED_BY_OTHER":
         return redirect(f"{reverse('ordering:table_in_use')}?table={table.table_number}")
 
-    resp = redirect("ordering:menu")  # TODO Phase 2 (BL-07): bật lại redirect ordering:contact
+    # A new visit first offers the contact page. The same phone scanning again goes on with the menu.
+    resp = redirect("ordering:contact" if lock_status == "ACQUIRED" else "ordering:menu")
     resp.set_cookie(
         svc.TABLE_SESSION_COOKIE,
         session.table_session_id,
@@ -78,12 +77,24 @@ def scan(request, table_token):
 @svc.require_table_session
 def contact(request):
     """UC01 (optional step): customer may leave name + phone; both optional. Stored 7 days only."""
-    if request.method == "POST":   # TODO Phase 2 (BL-07): lưu contact_name/phone/saved_at
-        return redirect("ordering:menu")
+    # Start with what is already saved, so sending the page again does not delete it.
+    name, phone, error = request.table_session.contact_name or "", request.table_session.contact_phone or "", None
+    if request.method == "POST":
+        name, phone = request.POST.get("name", ""), request.POST.get("phone", "")
+        error = svc.save_contact(request.table_session, name, phone)
+        if not error:
+            return redirect("ordering:menu")
     return render(
         request,
         "customer/contact.html",
-        {"table": svc.serialize_table(request.table_session), "retention_days": CONTACT_RETENTION_DAYS},
+        {
+            "table": svc.serialize_table(request.table_session),
+            "retention_days": svc.CONTACT_RETENTION_DAYS,
+            "max_name": svc.MAX_CONTACT_NAME_LEN,
+            "name": name,
+            "phone": phone,
+            "error": error,
+        },
     )
 
 
@@ -200,8 +211,8 @@ def cart_update(request, cart_item_id):
         except (TypeError, ValueError):
             return HttpResponse("Invalid delta", status=400)
     note = request.POST.get("note") if "note" in request.POST else None
-    svc.update_cart_item(session, cart_item_id, delta=delta, note=note)
-    return _cart_fragment(request, session)
+    error = svc.update_cart_item(session, cart_item_id, delta=delta, note=note)
+    return _cart_fragment(request, session, error_msg=error)
 
 
 @require_POST
@@ -216,17 +227,10 @@ def cart_remove(request, cart_item_id):
 
 @require_POST
 @svc.require_table_session
-def cart_restore(request):
-    """# TODO Phase 3 (BL-12): quyết định giữ/bỏ Undo toast."""
-    return _cart_fragment(request, request.table_session)
-
-
-@require_POST
-@svc.require_table_session
 def cart_submit(request):
     session = request.table_session
     request_id = request.POST.get("request_id", "")
-    order, error_msg = svc.submit_order(session, request_id)
+    order, error_msg = svc.submit_order(session, request_id, request.POST.get("shown_total"))
     if error_msg:
         return _render_cart(request, session, error_msg=error_msg)
     return redirect("ordering:status_order", order_id=order.order_id)
@@ -303,7 +307,8 @@ def _fmt_hhmm(dt) -> str:
     return timezone.localtime(dt).strftime("%H:%M") if dt else ""
 
 
-def _status_ctx(session, order):
+def _tracker(order):
+    """Everything the status page shows about one order."""
     svc.lazy_expire_if_needed(order)
 
     payment_obj = None
@@ -368,44 +373,41 @@ def _status_ctx(session, order):
         "created": _fmt_hhmm(order.created_at),
         "total": order.total_amount,
     }
-    return _session_ctx(
-        session,
-        order=order_ctx,
-        order_id=order.order_id,
-        steps=steps,
-        lines=lines,
-        rejected=rejected,
-        cancelled=cancelled,
-        is_terminal=is_terminal,
-        can_pay=can_pay,
-        cash_pending=cash_pending,
-        payment_method=payment_method,
-        reason=order.rejection_reason or "",
-        table_label=f"Table {order.table.table_number}",
-    )
+    return {
+        "order": order_ctx,
+        "steps": steps,
+        "lines": lines,
+        "rejected": rejected,
+        "cancelled": cancelled,
+        "is_terminal": is_terminal,
+        "can_pay": can_pay,
+        "cash_pending": cash_pending,
+        "payment_method": payment_method,
+        "reason": order.rejection_reason or "",
+    }
 
 
 @svc.require_table_session
 def status(request, order_id=None):
+    """UC06: all orders of this visit, newest first. An order_id opens the page at that order."""
     session = request.table_session
-
-    qs = Order.objects.select_related("table", "payment").prefetch_related("items")
-    if order_id is not None:
-        order = get_object_or_404(qs, order_id=order_id, table_session=session)
-    else:
-        order = qs.filter(table_session=session).order_by("-created_at", "-order_id").first()
-        if not order:
-            return render(
-                request,
-                "customer/status.html",
-                _session_ctx(
-                    session,
-                    order=None,
-                    empty=True,
-                    table_label=f"Table {session.table.table_number}",
-                ),
-            )
-    return render(request, "customer/status.html", _status_ctx(session, order))
+    orders = list(
+        Order.objects.select_related("table", "payment")
+        .prefetch_related("items")
+        .filter(table_session=session)
+        .order_by("-created_at", "-order_id")
+    )
+    if order_id is not None and order_id not in [order.order_id for order in orders]:
+        raise Http404("Order not found")
+    trackers = [_tracker(order) for order in orders]
+    for t in trackers:
+        # Only a served order starts closed. A rejected one stays open, so the reason is visible.
+        t["open"] = t["order"]["status"] != OrderStatus.SERVED or t["order"]["id"] == (order_id or orders[0].order_id)
+    return render(
+        request,
+        "customer/status.html",
+        _session_ctx(session, trackers=trackers, empty=not orders, table_label=f"Table {session.table.table_number}"),
+    )
 
 
 @svc.require_table_session
@@ -416,4 +418,4 @@ def status_tracker(request, order_id):
         order_id=order_id,
         table_session=session,
     )
-    return render(request, "customer/partials/tracker.html", _status_ctx(session, order))
+    return render(request, "customer/partials/tracker.html", {"t": _tracker(order), "refresh": True})

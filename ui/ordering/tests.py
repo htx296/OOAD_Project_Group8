@@ -260,7 +260,7 @@ class CartFlowTests(TestCase):
 
     def _scan(self, table_token="tok_cart_01"):
         resp = self.client.get(reverse("ordering:scan", args=[table_token]))
-        self.assertRedirects(resp, reverse("ordering:menu"), fetch_redirect_response=False)
+        self.assertRedirects(resp, reverse("ordering:contact"), fetch_redirect_response=False)
         return resp
 
     def test_missing_session_redirects_or_hx_redirects(self):
@@ -648,7 +648,7 @@ class OrderStatusTrackerTests(TestCase):
             order = self._make_order(req_id, status, **extra)
             resp = self.client.get(reverse("ordering:status_tracker", args=[order.order_id]))
             self.assertEqual(resp.status_code, 200)
-            self.assertTrue(resp.context["is_terminal"])
+            self.assertTrue(resp.context["t"]["is_terminal"])
             self.assertNotContains(resp, 'hx-trigger="every 5s"')
             self.assertContains(resp, expected_text)
 
@@ -680,16 +680,16 @@ class TableLockTests(TestCase):
         scan_url = reverse("ordering:scan", args=[self.table.table_token])
 
         r1 = client_a.get(scan_url)
-        self.assertRedirects(r1, reverse("ordering:menu"), fetch_redirect_response=False)
+        self.assertRedirects(r1, reverse("ordering:contact"), fetch_redirect_response=False)
         self.assertIn("device_token", r1.cookies)
         self.assertTrue(r1.cookies["device_token"]["httponly"])
         self.assertEqual(r1.cookies["device_token"]["max-age"], 30 * 24 * 3600)
         sess_id_1 = r1.cookies["table_session"].value
 
         self.table.refresh_from_db()
-        self.assertEqual(self.table.status, "Occupied")
+        self.assertEqual(self.table.status, "Available")
 
-        # Phone A scans again -> resumes the same session even though table is Occupied.
+        # Phone A scans again -> resumes the same session even though the table is locked.
         r2 = client_a.get(scan_url)
         self.assertRedirects(r2, reverse("ordering:menu"), fetch_redirect_response=False)
         self.assertEqual(r2.cookies["table_session"].value, sess_id_1)
@@ -718,7 +718,7 @@ class TableLockTests(TestCase):
         )
 
         r_b = client_b.get(scan_url)
-        self.assertRedirects(r_b, reverse("ordering:menu"), fetch_redirect_response=False)
+        self.assertRedirects(r_b, reverse("ordering:contact"), fetch_redirect_response=False)
         new_sess_id = r_b.cookies["table_session"].value
         self.assertNotEqual(new_sess_id, old_sess_id)
         old_sess = TableSession.objects.get(table_session_id=old_sess_id)
@@ -799,12 +799,12 @@ class CustomerSecurityTests(TestCase):
     def test_last_activity_update_is_throttled_within_60s(self):
         old_ts = timezone.now() - timedelta(seconds=10)
         TableSession.objects.filter(table_session_id=self.session.table_session_id).update(last_activity=old_ts)
-        self.client.get(reverse("ordering:status_tracker", args=[self.order.order_id]))
+        self.client.get(reverse("ordering:menu"))
         self.session.refresh_from_db()
         self.assertEqual(self.session.last_activity, old_ts)
 
         stale_ts = timezone.now() - timedelta(seconds=90)
         TableSession.objects.filter(table_session_id=self.session.table_session_id).update(last_activity=stale_ts)
-        self.client.get(reverse("ordering:status_tracker", args=[self.order.order_id]))
+        self.client.get(reverse("ordering:menu"))
         self.session.refresh_from_db()
         self.assertGreater(self.session.last_activity, stale_ts)
