@@ -9,41 +9,16 @@
   <form id="acc-filters" class="row g-2 align-items-center mb-3" hx-get="{% url 'management:accounts_partial' %}" hx-target="#acc-table"
         hx-trigger="input delay:300ms from:#a-q, change from:#a-role, submit" hx-indicator="#acc-loading"
         hx-on::after-request="history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(new FormData(this)))" onsubmit="return false">
-    {% if demo_empty %}<input type="hidden" name="demo" value="empty">{% endif %}
     <div class="col-12 col-md-5 col-xl-6"><label for="a-q" class="visually-hidden">Search staff</label><div class="input-group"><span class="input-group-text bg-white"><i class="bi bi-search" aria-hidden="true"></i></span>
       <input id="a-q" name="q" type="search" class="form-control" value="{{ f.q }}" autocomplete="off" spellcheck="false" placeholder="Search name or username, e.g. lan…"></div></div>
     <div class="col-6 col-md-3 col-xl-2"><label for="a-role" class="visually-hidden">Role</label><select id="a-role" name="role" class="form-select"><option value="">All Roles</option>{% for r in roles %}<option {% if f.role == r %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-4 col-xl-4 text-end"><button id="btnNewAccount" type="button" class="btn btn-primary btn-touch w-100 w-md-auto" data-bs-toggle="modal" data-bs-target="#accModal"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>New Account</button></div>
+    <div class="col-6 col-md-4 col-xl-4 text-end"><button id="btnNewAccount" type="button" class="btn btn-primary btn-touch w-100 w-md-auto" hx-get="{% url 'management:account_create' %}" hx-target="#accAction-body" hx-swap="innerHTML" hx-on::after-request="bootstrap.Modal.getOrCreateInstance('#accActionModal').show()"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>New Account</button></div>
     <div class="col-12 small text-body-secondary htmx-indicator-inline" id="acc-loading" role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading…</div>
   </form>
   <div id="acc-table" class="list-loading">{% include "staff/manage/partials/accounts_table.html" %}</div>
 </div></div>
 
-<div class="modal fade" id="accModal" tabindex="-1" aria-labelledby="accModalTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content border-0 shadow">
-    <form id="accForm" novalidate class="{% if show_error_demo %}was-validated{% endif %}">
-      {% csrf_token %}
-      <div class="modal-header"><h2 class="modal-title h5" id="accModalTitle">Create Staff Account</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-      <div class="modal-body"><div class="row g-3">
-        <div class="col-12"><label class="form-label fw-semibold" for="ac-name">Full Name <span class="text-danger" aria-hidden="true">*</span></label>
-          <input class="form-control" id="ac-name" name="name" required autocomplete="off" placeholder="e.g. Hoang Thi Linh…"></div>
-        <div class="col-md-7"><label class="form-label fw-semibold" for="ac-user">Username <span class="text-danger" aria-hidden="true">*</span></label>
-          <input class="form-control is-invalid" id="ac-user" name="username" required value="waiter.lan" autocomplete="off" spellcheck="false" autocapitalize="none" aria-describedby="ac-user-err">
-          <div class="invalid-feedback" id="ac-user-err">Username already exists. Choose another one, e.g. waiter.lan2.</div></div>
-        <div class="col-md-5"><label class="form-label fw-semibold" for="ac-role">Role <span class="text-danger" aria-hidden="true">*</span></label>
-          <select class="form-select" id="ac-role" name="role" required>{% for r in roles %}<option {% if r == 'Waiter' %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
-        <div class="col-12"><label class="form-label fw-semibold" for="ac-pw">Temporary password <span class="text-danger" aria-hidden="true">*</span></label>
-          <div class="input-group"><input type="text" class="form-control" id="ac-pw" name="password" required minlength="8" value="Cafe#2026x" autocomplete="off" spellcheck="false">
-            <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('ac-pw').value=Math.random().toString(36).slice(2,10)+'#7'"><i class="bi bi-shuffle" aria-hidden="true"></i> Generate</button></div>
-          <div class="form-text"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Passwords are stored hashed. The staff member must change it at first login.</div></div>
-      </div></div>
-      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary btn-touch"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Create Account</button></div>
-    </form>
-  </div></div>
-</div>
-
-{# Shared modal / bottom sheet for Edit Role and Reset Password: body loaded by hx-get; the form posts back and the table + toast swap in. #}
+{# Shared modal / bottom sheet for Create and Edit: body loaded by hx-get; the form posts back and the table + toast swap in. #}
 <div class="modal fade" id="accActionModal" tabindex="-1" aria-labelledby="accActionTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down"><div class="modal-content border-0 shadow" id="accAction-body"></div></div>
 </div>
@@ -51,5 +26,11 @@
   document.body.addEventListener('closeAccountModal', function () {
     var m = bootstrap.Modal.getInstance('#accActionModal'); if (m) m.hide();
   });
+  /* random password from the browser's secure generator (not Math.random) */
+  function genPassword(id) {
+    var chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789#@!', a = new Uint32Array(12);
+    crypto.getRandomValues(a);
+    document.getElementById(id).value = Array.from(a, function (n) { return chars[n % chars.length]; }).join('');
+  }
 </script>
 {% endblock %}

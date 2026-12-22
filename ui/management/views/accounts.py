@@ -1,34 +1,50 @@
-"""Staff accounts (UC14)."""
-import copy
-
-from django.http import Http404
+"""Staff accounts page (UC14, V_StaffAccountPage). The rules are in management/services/accounts.py."""
+from django.http import Http404, HttpResponse
 from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_POST
 
-from config import mock_data as md
+from management.services import accounts as svc
 from management.views.common import _ctx
 from staff.auth import staff_required
 
-
-STAFF = copy.deepcopy(md.STAFF)
-
-
 ROLE_CLASS = {"Manager": "role-manager", "Cashier": "role-cashier", "Kitchen": "role-kitchen", "Waiter": "role-waiter"}
+TABLE = "staff/manage/partials/accounts_table.html"
+FORM = "staff/manage/partials/account_form.html"
 
 
-def _accounts_ctx(request):
-    p = request.POST or request.GET
-    q, role = p.get("q", "").strip().lower(), p.get("role", "")
-    rows = []
-    flash_id = getattr(request, "flash_id", None)
-    p = {**p.dict(), "flash_id": flash_id} if hasattr(p, "dict") else p
-    for s in ([] if p.get("demo") == "empty" else STAFF):
-        if q and q not in s["name"].lower() and q not in s["username"].lower():
-            continue
-        if role and s["role"] != role:
-            continue
-        initials = "".join(w[0] for w in s["name"].split()[-2:]).upper()
-        rows.append({**s, "initials": initials, "role_class": ROLE_CLASS[s["role"]], "flash": s["id"] == p.get("flash_id")})
-    return {"staff": rows, "f": p, "demo_empty": p.get("demo") == "empty", "filtered": bool(q or role)}
+def _accounts_ctx(request, flash_id=None, **extra):
+    p = request.GET if request.method == "GET" else request.POST
+    f = {"q": p.get("q", "").strip(), "role": p.get("role", "")}
+    rows = [{**s, "role_class": ROLE_CLASS[s["role"]], "flash": s["id"] == flash_id,
+             "is_me": s["id"] == request.staff_user.staff_id}
+            for s in svc.list_accounts(**f)]
+    return {"staff": rows, "f": f, "filtered": any(f.values()), **extra}
+
+
+def _table_response(request, message, kind="success", flash_id=None):
+    resp = render(request, TABLE, _accounts_ctx(request, flash_id, toast_msg=message, toast_kind=kind))
+    resp["HX-Trigger"] = "closeAccountModal"
+    return resp
+
+
+def _form(request, acct=None, values=None, errors=None):
+    """The form never receives a password back, not even after a validation error."""
+    if values is None:
+        values = {"full_name": acct.full_name, "username": acct.username, "role": acct.role.role_name} if acct else {"role": "Waiter"}
+    resp = render(request, FORM, {"acct": acct, "v": values, "errors": errors or {}, "roles": list(ROLE_CLASS),
+                                  "min_pw": svc.PASSWORD_MIN})
+    if errors:  # put the form back into the open modal instead of the table
+        resp["HX-Retarget"] = "#accAction-body"
+        resp["HX-Reswap"] = "innerHTML"
+    return resp
+
+
+def _posted_values(request):
+    # The form's role field is called "staff_role": the page's filter form, sent along with
+    # hx-include, already uses "role" for the role filter.
+    return {"full_name": request.POST.get("full_name", ""), "username": request.POST.get("username", ""),
+            "role": request.POST.get("staff_role", ""), "password": request.POST.get("password", "")}
 
 
 @staff_required("Manager")
@@ -39,62 +55,46 @@ def accounts(request):
 
 @staff_required("Manager")
 def accounts_partial(request):
-    return render(request, "staff/manage/partials/accounts_table.html", _accounts_ctx(request))
+    return render(request, TABLE, _accounts_ctx(request))
 
 
 @staff_required("Manager")
+def account_create(request):
+    if request.method != "POST":
+        return _form(request)
+    acct, errors = svc.create_account(_posted_values(request))
+    if errors:
+        return _form(request, values=_posted_values(request) | {"password": ""}, errors=errors)
+    return _table_response(request, f"Account “{acct.username}” created for {acct.full_name}.", flash_id=acct.staff_id)
+
+
+@staff_required("Manager")
+def account_edit(request, pk):
+    acct = svc.get_account(pk)
+    if acct is None:
+        raise Http404
+    if request.method != "POST":
+        return _form(request, acct)
+    saved, errors, signed_out = svc.update_account(pk, _posted_values(request), actor_id=request.staff_user.staff_id)
+    if errors:
+        return _form(request, acct, values=_posted_values(request) | {"password": ""}, errors=errors)
+    if signed_out and pk == request.staff_user.staff_id:
+        # The Manager set a new password for their own account: their session has ended too.
+        return HttpResponse(status=204, headers={"HX-Redirect": reverse("staff:login")})
+    msg = f"{saved.full_name}: changes saved."
+    if signed_out:
+        msg += " They were signed out and must log in again."
+    return _table_response(request, msg, flash_id=saved.staff_id)
+
+
+@staff_required("Manager")
+@require_POST
 def account_toggle(request, pk):
-    if request.method == "POST":
-        for s in STAFF:
-            if s["id"] == pk:
-                s["is_active"] = not s["is_active"]
-    return render(request, "staff/manage/partials/accounts_table.html", _accounts_ctx(request))
-
-
-def _staff_or_404(pk):
-    for s in STAFF:
-        if s["id"] == pk:
-            return s
-    raise Http404
-
-
-def _account_response(request, staff, message):
-    """Updated table + toast (OOB) and an HX-Trigger that closes the modal. Mock state only."""
-    request.flash_id = staff["id"]
-    resp = render(request, "staff/manage/partials/accounts_table.html",
-                  {**_accounts_ctx(request), "toast_msg": message})
-    resp["HX-Trigger"] = "closeAccountModal"
-    return resp
-
-
-def _retarget(resp):
-    """Validation error: put the form (with errors) back into the modal instead of the table."""
-    resp["HX-Retarget"] = "#accAction-body"
-    resp["HX-Reswap"] = "innerHTML"
-    return resp
-
-
-@staff_required("Manager")
-def account_role(request, pk):
-    s = _staff_or_404(pk)
-    if request.method == "POST":
-        role = request.POST.get("new_role", "")
-        if role not in ROLE_CLASS:
-            return _retarget(render(request, "staff/manage/partials/account_role_form.html",
-                                    {"s": s, "roles": list(ROLE_CLASS), "error": "Choose a valid role."}))
-        old, s["role"] = s["role"], role
-        return _account_response(request, s, f"{s['name']}: role changed from {old} to {role}.")
-    return render(request, "staff/manage/partials/account_role_form.html", {"s": s, "roles": list(ROLE_CLASS)})
-
-
-@staff_required("Manager")
-def account_password(request, pk):
-    s = _staff_or_404(pk)
-    if request.method == "POST":
-        pw = request.POST.get("password", "")
-        if len(pw) < 8:
-            return _retarget(render(request, "staff/manage/partials/account_password_form.html",
-                                    {"s": s, "pw": pw, "error": "Temporary password must be at least 8 characters."}))
-        s["must_change_password"] = True
-        return _account_response(request, s, f"Temporary password set for {s['name']}. They must change it at next login.")
-    return render(request, "staff/manage/partials/account_password_form.html", {"s": s, "pw": "Cafe#" + str(2026 + s["id"]) + "x"})
+    active = request.POST.get("to") == "1"
+    try:
+        acct = svc.set_active(pk, active, actor_id=request.staff_user.staff_id)
+    except svc.AccountError as exc:
+        return _table_response(request, str(exc), kind="error")
+    msg = (f"{acct.full_name} can log in again." if acct.is_active
+           else f"{acct.full_name} was deactivated and signed out everywhere.")
+    return _table_response(request, msg, flash_id=acct.staff_id)

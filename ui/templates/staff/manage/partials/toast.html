@@ -1,0 +1,7 @@
+{# Manager pages: message appended to #toast-region via hx-swap-oob. Context: toast_msg, toast_kind (success | warning | error) #}
+<div hx-swap-oob="beforeend:#toast-region">
+  <div class="app-toast{% if toast_kind == 'error' %} bg-danger{% elif toast_kind == 'warning' %} bg-warning text-dark{% endif %}" role="status">
+    <i class="bi {% if toast_kind == 'success' or not toast_kind %}bi-check-circle-fill{% else %}bi-exclamation-triangle-fill{% endif %}" aria-hidden="true"></i>
+    <span class="flex-grow-1 min-w-0">{{ toast_msg }}</span>
+  </div>
+</div>

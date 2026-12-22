@@ -18,7 +18,6 @@
         <form id="item-filters" class="row g-2 align-items-center mb-3" hx-get="{% url 'management:items_partial' %}" hx-target="#items-table"
               hx-trigger="input delay:300ms from:#f-q, change from:#f-cat, change from:#f-status, submit" hx-indicator="#items-loading"
               hx-on::after-request="history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(new FormData(this)))" onsubmit="return false">
-          {% if demo_empty %}<input type="hidden" name="demo" value="empty">{% endif %}
           <div class="col-12 col-md-4 col-xl-5"><label for="f-q" class="visually-hidden">Search menu items</label><div class="input-group"><span class="input-group-text bg-white"><i class="bi bi-search" aria-hidden="true"></i></span>
             <input id="f-q" name="q" type="search" class="form-control" value="{{ f.q }}" autocomplete="off" spellcheck="false" placeholder="Search items, e.g. cappuccino…"></div></div>
           <div class="col-6 col-md-3 col-xl-2"><label for="f-cat" class="visually-hidden">Category</label><select id="f-cat" name="category" class="form-select">
@@ -52,20 +51,23 @@
       {% csrf_token %}<input type="hidden" name="id" id="if-id">
       <div class="modal-header"><h2 class="modal-title h5" id="itemModalTitle">Add Menu Item</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body"><div class="row g-3">
+        <div class="col-12" id="itemForm-errors" aria-live="polite"></div>
         <div class="col-md-8"><label class="form-label fw-semibold" for="if-name">Item name <span class="text-danger" aria-hidden="true">*</span></label>
-          <input class="form-control" id="if-name" name="name" required maxlength="80" autocomplete="off" placeholder="e.g. Caramel Macchiato…">
+          <input class="form-control" id="if-name" name="name" required maxlength="120" autocomplete="off" placeholder="e.g. Caramel Macchiato…">
           <div class="invalid-feedback">Enter an item name, e.g. Caramel Macchiato.</div></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="if-cat">Category <span class="text-danger">*</span></label>
-          <select class="form-select" id="if-cat" name="category_id" required>{% for c in categories_all %}{% if c.is_active %}<option value="{{ c.id }}">{{ c.name }}</option>{% endif %}{% endfor %}</select></div>
+          <select class="form-select" id="if-cat" name="category_id" required>{% for c in categories_all %}<option value="{{ c.id }}">{{ c.name }}{% if not c.is_active %} (inactive){% endif %}</option>{% endfor %}</select></div>
         <div class="col-md-4"><label class="form-label fw-semibold" for="if-price">Price (VND) <span class="text-danger">*</span></label>
           <div class="input-group has-validation"><input type="number" inputmode="numeric" class="form-control tnum" id="if-price" name="price" required min="1" step="1000" autocomplete="off" placeholder="e.g. 45000…"><span class="input-group-text">₫</span>
           <div class="invalid-feedback">Enter a price above 0, e.g. 45000.</div></div></div>
         <div class="col-md-8"><label class="form-label fw-semibold" for="if-img">Image</label>
-          <input type="file" class="form-control" id="if-img" name="image" accept="image/*"><div class="form-text">JPG or PNG, up to 2 MB. Shown as the item photo on the customer menu.</div></div>
+          <input type="file" class="form-control" id="if-img" name="image" accept="image/jpeg,image/png,image/webp"><div class="form-text">JPG, PNG or WebP, up to 2 MB. Shown as the item photo on the customer menu.<span id="if-img-now" hidden> Leave empty to keep the current picture.</span></div></div>
         <div class="col-12"><label class="form-label fw-semibold" for="if-desc">Description</label>
           <textarea class="form-control" id="if-desc" name="description" rows="3" maxlength="200" autocomplete="off" placeholder="e.g. Espresso, steamed milk and caramel…"></textarea></div>
-        <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="if-avail" name="is_available" checked>
-          <label class="form-check-label" for="if-avail">Available for ordering <span class="text-body-secondary">(Kitchen can switch this to Sold out at any time)</span></label></div></div>
+        <div class="col-12" id="if-avail-row"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="if-avail" name="is_available" checked>
+          <label class="form-check-label" for="if-avail">Available for ordering <span class="text-body-secondary">(Kitchen can switch this to Sold out at any time)</span></label></div>
+          <div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" role="switch" id="if-active" name="is_active" checked>
+          <label class="form-check-label" for="if-active">Active <span class="text-body-secondary">(shown on the customer menu; switch on to reactivate an item)</span></label></div></div>
       </div></div>
       <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-primary btn-touch" onclick="submitModalForm('itemForm')"><i class="bi bi-check-lg me-1 lbl-icon" aria-hidden="true"></i><span class="spinner-border spinner-border-sm spin" aria-hidden="true"></span> Save Item</button></div>
@@ -79,8 +81,8 @@
     <form id="catForm" novalidate hx-post="{% url 'management:category_save' %}" hx-target="#cat-table" hx-trigger="submit">
       {% csrf_token %}<input type="hidden" name="id" id="cf-id">
       <div class="modal-header"><h2 class="modal-title h5" id="catModalTitle">Add Category</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
-      <div class="modal-body"><label class="form-label fw-semibold" for="cf-name">Category name <span class="text-danger" aria-hidden="true">*</span></label>
-        <input class="form-control" id="cf-name" name="name" required maxlength="40" autocomplete="off" placeholder="e.g. Seasonal Drinks…"><div class="invalid-feedback">Enter a category name, e.g. Seasonal Drinks.</div></div>
+      <div class="modal-body"><div id="catForm-errors" class="mb-2" aria-live="polite"></div><label class="form-label fw-semibold" for="cf-name">Category name <span class="text-danger" aria-hidden="true">*</span></label>
+        <input class="form-control" id="cf-name" name="name" required maxlength="100" autocomplete="off" placeholder="e.g. Seasonal Drinks…"><div class="invalid-feedback">Enter a category name, e.g. Seasonal Drinks.</div></div>
       <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <button type="button" class="btn btn-primary btn-touch" onclick="submitModalForm('catForm')">Save Category</button></div>
     </form>
@@ -91,13 +93,15 @@
 {% block extra_js %}
 <script>
   const itemModal = new bootstrap.Modal('#itemModal'), catModal = new bootstrap.Modal('#catModal');
-  function resetForm(f) { f.reset(); f.classList.remove('was-validated'); }
+  function resetForm(f) { f.reset(); f.classList.remove('was-validated'); f.querySelector('[id$="Form-errors"]').innerHTML = ''; }
   function openItemModal(btn) {
     const f = document.getElementById('itemForm'); resetForm(f);
     const d = btn ? btn.dataset : null;
     document.getElementById('itemModalTitle').textContent = d ? 'Edit Menu Item' : 'Add Menu Item';
-    if (d) { f.id.value = d.id; f.name.value = d.name; f.category_id.value = d.category; f.price.value = d.price; f.description.value = d.desc; f.is_available.checked = d.avail === '1'; }
+    if (d) { f.id.value = d.id; f.name.value = d.name; f.category_id.value = d.category; f.price.value = d.price; f.description.value = d.desc; f.is_available.checked = d.avail === '1'; f.is_active.checked = d.active === '1'; }
     else f.id.value = '';
+    document.getElementById('if-avail-row').hidden = !d;      /* UC13 S1: a new item is saved as Available */
+    document.getElementById('if-img-now').hidden = !(d && d.img);
     itemModal.show();
   }
   function openCatModal(btn) {
@@ -116,9 +120,16 @@
   document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('shown.bs.tab', () => {
     const u = new URL(location.href); u.searchParams.set('tab', b.dataset.tab); history.replaceState(null, '', u);
   }));
-  document.body.addEventListener('htmx:afterRequest', e => {
-    if (e.detail.elt.id === 'itemForm' && e.detail.successful) itemModal.hide();
-    if (e.detail.elt.id === 'catForm' && e.detail.successful) catModal.hide();
-  });
+  /* the server sends these events only when the save worked; on a validation error the modal stays open */
+  document.body.addEventListener('menuItemSaved', () => itemModal.hide());
+  document.body.addEventListener('categorySaved', () => { catModal.hide(); refreshCategoryLists(); });
+  document.body.addEventListener('categoriesChanged', refreshCategoryLists);
+  /* a new or renamed category must appear in the filter and in the item form, and the item table shows category states */
+  function refreshCategoryLists() {
+    const url = location.pathname + '?tab=categories';
+    htmx.ajax('GET', url, {target: '#f-cat', select: '#f-cat', swap: 'outerHTML'});
+    htmx.ajax('GET', url, {target: '#if-cat', select: '#if-cat', swap: 'outerHTML'});
+    htmx.trigger('#item-filters', 'submit');
+  }
 </script>
 {% endblock %}

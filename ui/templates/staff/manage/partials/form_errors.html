@@ -1,0 +1,5 @@
+{# Validation messages shown inside an open modal (UC13 A1/A3, UC14 A1). Context: errors = {field: message} #}
+<div class="alert alert-danger py-2 mb-0" role="alert">
+  <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Please correct the following:</div>
+  <ul class="mb-0 ps-3 small">{% for field, msg in errors.items %}<li>{{ msg }}</li>{% endfor %}</ul>
+</div>
