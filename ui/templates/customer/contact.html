@@ -3,6 +3,7 @@
   Name and phone are both optional; visible to the Manager only; deleted automatically after {{ retention_days }} days. {% endcomment %}
 {% block title %}Your Contact Info{% endblock %}
 {% block topbar_right %}{% endblock %}
+{% block my_orders %}{% endblock %}
 {% block content %}
 <form method="post" action="{% url 'ordering:contact' %}" class="p-3 has-bottom-bar bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))">
   {% csrf_token %}

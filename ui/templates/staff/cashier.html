@@ -14,7 +14,7 @@
     <button class="btn btn-primary px-3" type="submit">Search</button>
   </div>
 </form>
-<div id="cashier-body" hx-get="{% url 'staff:cashier_partial' %}" hx-include="#cash-search" hx-trigger="every 15s [!document.querySelector('#cashModal.show')]" hx-swap="innerHTML">
+<div id="cashier-body" hx-get="{% url 'staff:cashier_partial' %}" hx-include="#cash-search" hx-trigger="every 5s [!document.querySelector('#cashModal.show')]" hx-swap="innerHTML">
   {% include "staff/partials/cashier_body.html" %}
 </div>
 

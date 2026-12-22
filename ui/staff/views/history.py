@@ -2,6 +2,7 @@
 import json
 from urllib.parse import urlencode
 
+from django.contrib import messages
 from django.http import Http404, HttpResponse, QueryDict
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -35,6 +36,8 @@ def _history_context(params):
     for order in context["orders"]:
         if order["table_locked"]:
             order["release_values"] = _release_values(params, order["visit"], order["unpaid_ids"])
+    for table in context.get("locked_tables", []):
+        table["release_values"] = _release_values(params, table["visit"], table["unpaid_ids"])
     if context["errors"]:
         return context
 
@@ -92,6 +95,9 @@ def release_table(request, table_id):
             "staff/history.html",
             staff_context(request, "history", badges=_badges(request.staff_user), **context),
         )
+    number = result["table_number"]
+    messages.success(request, f"Table {number} was already released." if result["already_released"]
+                     else f"Table {number} released.")
     if is_htmx:
         return HttpResponse(status=204, headers={"HX-Redirect": _history_url(params)})
     return redirect(_history_url(params))

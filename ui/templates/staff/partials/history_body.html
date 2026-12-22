@@ -16,6 +16,21 @@
     {% for field, message in errors.items %}<p id="h-error-{{ field }}" class="mb-0">{{ message }}</p>{% endfor %}
   </div>
   {% endif %}
+  {% if locked_tables %}
+  <div class="card-body border-bottom d-flex flex-wrap align-items-center gap-2">
+    <span class="small fw-semibold">Tables in use without an order in this list:</span>
+    {% for t in locked_tables %}
+    <button type="button" class="btn btn-sm btn-outline-dark btn-release"
+            hx-post="{% url 'staff:release_table' t.table_id %}" hx-target="#history-release-warning" hx-swap="innerHTML"
+            hx-vals="{{ t.release_values }}"
+            {% if t.unpaid_ids %}
+            data-confirm="Release table {{ t.table }} with unpaid order{{ t.unpaid_ids|pluralize }} {% for id in t.unpaid_ids %}#{{ id }}{% if not forloop.last %}, {% endif %}{% endfor %}?"
+            data-confirm-title="Release Unpaid Table?" data-confirm-label="Release Table"
+            {% endif %}
+            aria-label="Release table {{ t.table }}"><i class="bi bi-unlock" aria-hidden="true"></i> Release table {{ t.table }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
   <div class="table-responsive">
     <table class="table table-hover table-stack table-history align-middle mb-0">
       <thead class="table-light"><tr><th scope="col">Order</th><th scope="col">Table</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col" class="text-end">Total</th><th scope="col">Time</th><th scope="col"><span class="visually-hidden">Actions</span></th><th scope="col"><span class="visually-hidden">Table lock</span></th></tr></thead>

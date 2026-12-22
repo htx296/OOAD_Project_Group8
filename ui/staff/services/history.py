@@ -91,14 +91,37 @@ def _lock_warnings(page, now):
     return warnings
 
 
+def _locked_tables_without_row(listed_today, now):
+    """Locked tables with no order of today in the list: they still need a Release table button."""
+    visits = {
+        visit.pk: visit
+        for visit in _locked_visits(now)
+        .exclude(table_id__in=listed_today.values("table_id"))
+        .select_related("table")
+        .order_by("table__table_number", "started_at")
+    }
+    tables = {
+        visit.table_id: {
+            "table": visit.table.table_number, "table_id": visit.table_id,
+            "visit": _visit_mark(visit), "unpaid_ids": [],
+        }
+        for visit in visits.values()
+    }
+    for visit_id, order_id in _unpaid_orders(visits):
+        tables[visits[visit_id].table_id]["unpaid_ids"].append(order_id)
+    return list(tables.values())
+
+
 def get_history_orders(params) -> dict:
     """Validate the filters and return one page of matching orders."""
     now = timezone.now()
     today = timezone.localdate(now)
     today_iso = today.isoformat()
     filters = {field: params.get(field, "") for field in FILTER_FIELDS}
-    filters["date_from"] = filters["date_from"] or today_iso
     filters["date_to"] = filters["date_to"] or today_iso
+    if not filters["date_from"]:
+        # Only "To" was chosen: a past day must not clash with the default "From" of today.
+        filters["date_from"] = min(today_iso, filters["date_to"])
     errors = {}
     dates = _parse_dates(filters, errors)
     status = filters["status"].strip()
@@ -114,6 +137,9 @@ def get_history_orders(params) -> dict:
         "today_iso": today_iso,
         "statuses": OrderStatus.values,
         "methods": _METHODS,
+        "table_numbers": sorted(
+            Table.objects.values_list("table_number", flat=True), key=lambda n: (len(n), n),
+        ),
         "errors": errors,
         "filtered": any(params.get(field) for field in FILTER_FIELDS),
         "orders": [],
@@ -149,6 +175,8 @@ def get_history_orders(params) -> dict:
             "unpaid_ids": warnings[order.table_id]["unpaid_ids"] if locked else [],
             "visit": warnings[order.table_id]["visit"] if locked else "",
         })
+    if refresh:
+        context["locked_tables"] = _locked_tables_without_row(_date_range(orders, today, today), now)
     context.update(page_obj=page, total_rows=page.paginator.count, refresh=refresh)
     return context
 
@@ -173,6 +201,7 @@ def release_table_lock(table_id: int, *, visit: str = "", confirmed: str = "") -
             if new_visit or not_named:
                 return {**result, "visit": _visit_mark(current[0]), "new_visit": new_visit, "unpaid_ids": unpaid_ids}
 
+        result["already_released"] = not current
         TableSession.objects.filter(table=table, is_active=True).update(
             is_active=False,
             locked_by=None,

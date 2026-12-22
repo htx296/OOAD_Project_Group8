@@ -53,6 +53,7 @@ MAX_NOTE_LEN = 255
 ZERO_AMOUNT = Decimal("0.00")
 CONTACT_RETENTION_DAYS = 7
 MAX_CONTACT_NAME_LEN = 60
+MIN_PHONE_DIGITS = 7
 PHONE_PATTERN = re.compile(r"\+?[0-9][0-9 .()-]{6,18}")
 # Pages that refresh by themselves: they do not prove that somebody is still using the phone.
 AUTOMATIC_PAGES = {"ordering:status_tracker"}
@@ -179,9 +180,6 @@ def acquire_table_lock(
             if device_token and active.locked_by == device_token:
                 active.last_activity = now
                 active.save(update_fields=["last_activity"])
-                if table.status != TableStatus.OCCUPIED:
-                    table.status = TableStatus.OCCUPIED
-                    table.save(update_fields=["status"])
                 return "RESUMED", table, active, device_token
             return "LOCKED_BY_OTHER", table, None, ""
 
@@ -193,8 +191,6 @@ def acquire_table_lock(
             is_active=True,
             last_activity=now,
         )
-        table.status = TableStatus.OCCUPIED
-        table.save(update_fields=["status"])
         return "ACQUIRED", table, session, new_device_token
 
 
@@ -203,7 +199,7 @@ def save_contact(session: TableSession, name: str, phone: str) -> str | None:
     name, phone = name.strip(), phone.strip()
     if len(name) > MAX_CONTACT_NAME_LEN:
         return f"The name can have at most {MAX_CONTACT_NAME_LEN} characters."
-    if phone and not PHONE_PATTERN.fullmatch(phone):
+    if phone and (not PHONE_PATTERN.fullmatch(phone) or sum(c.isdigit() for c in phone) < MIN_PHONE_DIGITS):
         return "Enter a phone number such as 0901 234 567, or leave it empty."
     TableSession.objects.filter(pk=session.pk, is_active=True).update(
         contact_name=name or None,
@@ -358,24 +354,29 @@ def update_cart_item(
     cart_item_id: int,
     delta: int | None = None,
     note: str | None = None,
-) -> bool:
+) -> str | None:
+    """Change the quantity or the note of one line. Return a message if the quantity is not allowed."""
     line = (
         CartItem.objects.select_related("cart")
         .filter(cart_item_id=cart_item_id, cart__table_session=session)
         .first()
     )
     if not line:
-        return False
+        return None
+    error = None
     update_fields = []
     if delta is not None:
-        line.quantity = max(1, min(MAX_ITEM_QTY, line.quantity + delta))
-        update_fields.append("quantity")
+        if 1 <= line.quantity + delta <= MAX_ITEM_QTY:
+            line.quantity += delta
+            update_fields.append("quantity")
+        else:
+            error = f"Quantity must be between 1 and {MAX_ITEM_QTY}."
     if note is not None:
         line.notes = normalize_note(note)
         update_fields.append("notes")
     if update_fields:
         line.save(update_fields=update_fields)
-    return True
+    return error
 
 
 def remove_cart_item(session: TableSession, cart_item_id: int) -> str | None:

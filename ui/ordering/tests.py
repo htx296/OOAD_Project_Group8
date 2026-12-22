@@ -687,9 +687,9 @@ class TableLockTests(TestCase):
         sess_id_1 = r1.cookies["table_session"].value
 
         self.table.refresh_from_db()
-        self.assertEqual(self.table.status, "Occupied")
+        self.assertEqual(self.table.status, "Available")
 
-        # Phone A scans again -> resumes the same session even though table is Occupied.
+        # Phone A scans again -> resumes the same session even though the table is locked.
         r2 = client_a.get(scan_url)
         self.assertRedirects(r2, reverse("ordering:menu"), fetch_redirect_response=False)
         self.assertEqual(r2.cookies["table_session"].value, sess_id_1)

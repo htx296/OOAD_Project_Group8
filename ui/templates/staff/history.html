@@ -21,7 +21,11 @@
     </div>
     <div class="col-6 col-md-4 col-xl-2">
       <label for="h-table" class="form-label small fw-semibold">Table</label>
-      <input type="search" id="h-table" class="form-control" name="table" autocomplete="off" spellcheck="false" placeholder="e.g. 05" value="{{ f.table }}">
+      <select class="form-select" id="h-table" name="table">
+        <option value="">All Tables</option>
+        {% if f.table and f.table not in table_numbers %}<option value="{{ f.table }}" selected>{{ f.table }}</option>{% endif %}
+        {% for n in table_numbers %}<option value="{{ n }}" {% if f.table == n %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select>
     </div>
     <div class="col-6 col-md-4 col-xl-2">
       <label for="h-status" class="form-label small fw-semibold">Status</label>
@@ -59,6 +63,13 @@
 {% block extra_js %}
 <script>
   (function () {
+    {% for message in messages %}showToast('{{ message|escapejs }}');
+    {% endfor %}
+    // Choosing only a past "To" moves an untouched "From" along, instead of giving a range error.
+    const from = document.getElementById('h-from'), to = document.getElementById('h-to');
+    to.addEventListener('change', function () {
+      if (from.value === '{{ today_iso }}' && to.value && to.value < from.value) from.value = to.value;
+    });
     const notice = document.getElementById('history-refresh-error');
     function isRefresh(event) {
       return event.detail.requestConfig.elt.id === 'history-results';

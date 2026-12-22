@@ -49,7 +49,7 @@ def scan(request, table_token):
     try:
         lock_status, table, session, out_token = svc.acquire_table_lock(device_token, table_token)
     except Table.DoesNotExist:
-        raise Http404("Table not found")
+        return render(request, "customer/invalid_qr.html", {"table": {"number": "—"}}, status=404)
 
     if lock_status == "LOCKED_BY_OTHER":
         return redirect(f"{reverse('ordering:table_in_use')}?table={table.table_number}")
@@ -211,8 +211,8 @@ def cart_update(request, cart_item_id):
         except (TypeError, ValueError):
             return HttpResponse("Invalid delta", status=400)
     note = request.POST.get("note") if "note" in request.POST else None
-    svc.update_cart_item(session, cart_item_id, delta=delta, note=note)
-    return _cart_fragment(request, session)
+    error = svc.update_cart_item(session, cart_item_id, delta=delta, note=note)
+    return _cart_fragment(request, session, error_msg=error)
 
 
 @require_POST

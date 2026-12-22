@@ -125,7 +125,7 @@ class EndToEndFlowTests(TestCase):
         scan_url = reverse("ordering:scan", args=[self.table_1.table_token])
         self.assertRedirects(self.customer_a.get(scan_url), reverse("ordering:contact"), fetch_redirect_response=False)
         self.table_1.refresh_from_db()
-        self.assertEqual(self.table_1.status, TableStatus.OCCUPIED)
+        self.assertEqual(self.table_1.status, TableStatus.AVAILABLE)
 
         # Customer A adds items with note and submits idempotently
         self.customer_a.post(

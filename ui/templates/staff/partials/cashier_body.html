@@ -21,7 +21,7 @@
           <td data-label="Time Left"><span class="badge countdown fs-6 {% if o.deadline_secs < 120 %}text-bg-danger{% else %}text-bg-light border{% endif %}" data-secs="{{ o.deadline_secs }}"><i class="bi bi-stopwatch" aria-hidden="true"></i> <span>{{ o.deadline_left }}</span></span></td>
           <td class="text-end cell-actions"><button class="btn btn-success btn-touch btn-cash text-nowrap" type="button" data-url="{% url 'staff:cashier_confirm' o.id %}" data-order="{{ o.id }}" data-table="{{ o.table }}" data-amount="{{ o.total|vnd }}"><i class="bi bi-check2-circle" aria-hidden="true"></i> Confirm Cash Received</button></td>
         </tr>
-        {% empty %}<tr><td colspan="6" class="cell-empty"><div class="empty-state py-4" role="status"><i class="bi bi-cash-coin" aria-hidden="true"></i>{% if q %}<div class="title">No Matching Cash Order</div><p class="mb-0">Nothing found for “{{ q }}”. Check the table number or order ID and try again.</p>{% else %}<div class="title">No Cash Orders Waiting</div><p class="mb-0">Orders that customers will pay in cash show up here.</p>{% endif %}</div></td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="6" class="cell-empty"><div class="empty-state py-4" role="status"><i class="bi bi-cash-coin" aria-hidden="true"></i>{% if q %}<div class="title">No Matching Cash Order</div><p class="mb-0">{% if not_waiting %}{{ not_waiting }}{% else %}Nothing found for “{{ q }}”. Check the table number or order ID and try again.{% endif %}</p>{% else %}<div class="title">No Cash Orders Waiting</div><p class="mb-0">Orders that customers will pay in cash show up here.</p>{% endif %}</div></td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

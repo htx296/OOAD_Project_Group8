@@ -21,6 +21,19 @@ def _cash_match(order_dict: dict, q: str) -> bool:
     return needle == tbl.lstrip("0") or needle == tbl or needle in str(order_dict["id"])
 
 
+def _why_not_waiting(q: str) -> str:
+    """UC11 A1: say what state an order is in when its ID is not waiting for cash."""
+    number = q.lstrip("#").strip()
+    if not (number.isascii() and number.isdecimal() and len(number) < 19):
+        return ""
+    order = Order.objects.filter(order_id=int(number)).first()
+    if not order:
+        return ""
+    if order.status == OrderStatus.AWAITING_PAYMENT:
+        return f"Order #{order.pk} is Awaiting Payment, but the customer has not chosen cash."
+    return f"Order #{order.pk} is {order.status}, so it is not waiting for cash."
+
+
 def get_cashier_context(q: str = "") -> dict:
     expire_unpaid_orders()   # so the list never shows an order that can no longer be paid
 
@@ -45,9 +58,11 @@ def get_cashier_context(q: str = "") -> dict:
     )
     collected = today_cash.aggregate(total=Sum("amount"))["total"] or ZERO_AMOUNT
 
+    cash_orders = [o for o in all_cash if _cash_match(o, q_clean)]
     return {
         "q": q_clean,
-        "cash_orders": [o for o in all_cash if _cash_match(o, q_clean)],
+        "cash_orders": cash_orders,
+        "not_waiting": "" if cash_orders else _why_not_waiting(q_clean),
         "kpi_awaiting": len(all_cash),
         "kpi_confirmed": today_cash.count(),
         "kpi_collected": collected,

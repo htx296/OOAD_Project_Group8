@@ -501,3 +501,37 @@ class OrderHistoryTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context["orders"]), 21)
         self.assertLessEqual(len(large), len(small))
+
+    def test_locked_table_without_a_listed_order_can_still_be_released(self):
+        visit = self.make_visit("42")
+        response = self.client.get(self.history_url)
+        self.assertContains(response, "Release table 42")
+        self.make_order(visit=visit, status=OrderStatus.SERVED)
+        response = self.client.get(self.history_url)
+        self.assertNotContains(response, "Tables in use without an order in this list")
+        response = self.client.get(self.history_url, {"status": OrderStatus.PENDING, "table": "42"})
+        self.assertContains(response, "Release table 42")
+
+    def test_release_shows_a_message_and_says_when_already_released(self):
+        visit = self.make_visit("43")
+        url = reverse("staff:release_table", args=[visit.table_id])
+        for message in ("Table 43 released.", "Table 43 was already released."):
+            response = self.client.post(url, HTTP_HX_REQUEST="true")
+            self.assertEqual(response.status_code, 204)
+            page = self.client.get(response.headers["HX-Redirect"])
+            self.assertEqual([str(m) for m in page.context["messages"]], [message])
+
+    def test_only_a_past_to_date_is_not_a_range_error(self):
+        response = self.client.get(self.history_url, {"date_to": self.yesterday.isoformat()})
+        self.assertEqual(response.context["errors"], {})
+
+    def test_table_filter_is_a_dropdown(self):
+        self.make_visit("44")
+        response = self.client.get(self.history_url)
+        self.assertContains(response, "All Tables")
+        self.assertContains(response, '<option value="44" >44</option>', html=True)
+
+    def test_cashier_search_says_the_state_of_an_order_not_waiting_for_cash(self):
+        order = self.make_order(status=OrderStatus.PAID)
+        response = self.client.get(reverse("staff:cashier"), {"q": f"#{order.pk}"})
+        self.assertContains(response, f"Order #{order.pk} is Paid")

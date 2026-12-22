@@ -79,7 +79,7 @@ class IdleVisitTests(CustomerCase):
         self.assertFalse(self.visit.is_active)
         self.assertIsNone(self.visit.locked_by)
         self.assertEqual(list(Table.objects.order_by("table_number").values_list("status", flat=True)),
-                         ["Available", "Occupied"])
+                         ["Available", "Available"])
         self.assertEqual(svc.release_idle_tables(), 0)
 
     def test_visit_used_a_moment_ago_is_not_ended(self):
@@ -218,3 +218,28 @@ class SubmitTests(CustomerCase):
 
     def test_undo_address_is_gone(self):
         self.assertEqual(self.client.post("/cart/restore/").status_code, 404)
+
+
+class ReportFixTests(CustomerCase):
+    def test_unknown_qr_code_shows_the_invalid_qr_page(self):
+        response = Client().get("/t/no-such-code/")
+        self.assertContains(response, "Invalid QR", status_code=404)
+
+    def test_menu_keeps_an_entry_to_the_order_status_page(self):
+        self.assertContains(self.client.get("/menu/"), 'href="/order/status/"')
+        self.assertNotContains(self.client.get("/contact/"), "My Orders")
+
+    def test_quantity_outside_the_limits_shows_a_message_and_changes_nothing(self):
+        self.client.post(f"/cart/add/{self.item.pk}/", {"quantity": 20})
+        line = CartItem.objects.get()
+        response = self.client.post(f"/cart/update/{line.pk}/", {"delta": 1})
+        self.assertContains(response, "Quantity must be between 1 and 20.")
+        line.refresh_from_db()
+        self.assertEqual(line.quantity, 20)
+
+    def test_phone_without_enough_digits_is_refused(self):
+        self.assertContains(self.client.post("/contact/", {"phone": "1()()()()"}), 'role="alert"')
+
+    def test_scanning_does_not_mark_the_table_occupied(self):
+        self.table.refresh_from_db()
+        self.assertEqual(self.table.status, "Available")
