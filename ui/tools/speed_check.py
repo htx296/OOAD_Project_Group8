@@ -30,6 +30,7 @@ import math
 import os
 from pathlib import Path
 import random
+import re
 import secrets
 import sys
 import threading
@@ -56,7 +57,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 def is_test_database(db_name: str) -> bool:
     name = Path(db_name).name.lower()
-    return "test" in name or "load" in name or "mode=memory" in name
+    # "test" or "load" as a word of its own: "latest" or "downloads" do not count.
+    return bool(re.search(r"(^|[_.\-])(test|load|loadtest)([_.\-]|$)", name)) or "mode=memory" in name
 
 
 def setup_django() -> None:

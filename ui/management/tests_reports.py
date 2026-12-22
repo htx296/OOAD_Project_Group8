@@ -531,6 +531,8 @@ class SpeedCheckTests(TestCase):
         self.assertFalse(self.speed.is_test_database("qrcafe"))
         self.assertFalse(self.speed.is_test_database(r"C:\test\db.sqlite3"))
         self.assertTrue(self.speed.is_test_database("qrcafe_loadtest"))
+        self.assertTrue(self.speed.is_test_database("load_test.sqlite3"))
+        self.assertFalse(self.speed.is_test_database("qrcafe_latest"))
         with mock.patch.dict(connection.settings_dict, {"NAME": "qrcafe"}):
             with self.assertRaises(SystemExit):
                 self.speed.prepare_database(1, 1, "some-password")
