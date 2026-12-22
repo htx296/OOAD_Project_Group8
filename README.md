@@ -13,6 +13,8 @@ System Analysis and Design group project: a QR-code based ordering system for a 
 | `report/diagrams/state/` | Order state machine renderer (Python) |
 | `report/diagrams/design/` | Python (Pillow) renderers for the Astah-style Chapter 4 diagrams (package, class, deployment, ERD, screen flows). They were written for the authoring environment and use absolute paths; adjust the paths before running. |
 | `report/notes/` | Business decisions, change log and review notes |
+| `presentation/Group8_QR_Cafe_Slides.pptx` | Slides (17 + 3 backup), with Vietnamese speaker notes; slide 14 plays the demo video. A PDF copy is next to it. |
+| `presentation/Group8_QR_Cafe_Demo.mp4` | Demo video, one order from scan to served (1:26, no sound) |
 | `docs/06_team_tasks.md` | **Who builds what now**: remaining tasks per person, rules and checks |
 | `ui/` | The system (Django 5.2 + Bootstrap 5 + HTMX + Chart.js, mobile-first). All customer and staff screens, including Manager and Item Availability, use the database |
 
