@@ -14,12 +14,12 @@ loop for each active category
 end
 P -> K : displayItemList()
 deactivate P
-K -> P ++ : selectItem(itemId, status)
-P -> C ++ : setAvailability(itemId, status)
+K -> P ++ : selectItem(itemId, isAvailable)
+P -> C ++ : setAvailability(itemId, isAvailable)
 C -> I ++ : findById(itemId)
 return item (is_active, is_available)
 alt item active and status changed
-  C -> I ++ : saveStatus(status)
+  C -> I ++ : saveStatus(isAvailable)
   return saved
   C -> C : invalidateMenuCache()
   C --> P : refreshedMenu

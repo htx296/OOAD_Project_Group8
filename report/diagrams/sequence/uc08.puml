@@ -7,6 +7,14 @@ control ":PreparationController" as PC
 entity ":Order" as O
 control ":AssignmentService" as AS
 
+loop every 5 s while page is open
+  PG -> PC ++ : getPreparationBoard()
+  PC -> O ++ : findByStatus(statuses)
+  return orders
+  return orders
+  PG -> K : displayBoard(orders)
+end
+note over PC, O : statuses = Paid, Preparing
 K -> PG ++ : selectPaidOrder(orderId)
 PG -> PC ++ : getOrder(orderId)
 PC -> O ++ : findById(orderId)

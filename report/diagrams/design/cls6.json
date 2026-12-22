@@ -111,7 +111,7 @@
     "acc": "private"
    },
    {
-    "name": "role",
+    "name": "/role",
     "type": "String",
     "acc": "private"
    },
@@ -264,6 +264,12 @@
     "acc": "public"
    },
    {
+    "sig": "touch()",
+    "inp": "None",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
     "sig": "endSession()",
     "inp": "None",
     "out": "Boolean",
@@ -276,14 +282,14 @@
     "acc": "public"
    },
    {
-    "sig": "acquireLock(deviceToken)",
-    "inp": "deviceToken: String",
-    "out": "Boolean",
+    "sig": "findById(tableSessionId)",
+    "inp": "tableSessionId: String",
+    "out": "M_TableSession",
     "acc": "public"
    },
    {
-    "sig": "releaseLock()",
-    "inp": "None",
+    "sig": "acquireLock(deviceToken)",
+    "inp": "deviceToken: String",
     "out": "Boolean",
     "acc": "public"
    },
@@ -337,14 +343,20 @@
   ],
   "methods": [
    {
-    "sig": "findAll()",
-    "inp": "None",
+    "sig": "findAll(includeInactive = False)",
+    "inp": "includeInactive: Boolean = False (optional)",
     "out": "List<M_Category>",
     "acc": "public"
    },
    {
     "sig": "exists(categoryId)",
     "inp": "categoryId: Integer",
+    "out": "Boolean",
+    "acc": "public"
+   },
+   {
+    "sig": "isNameUnique(name, excludeId)",
+    "inp": "name: String, excludeId: Integer",
     "out": "Boolean",
     "acc": "public"
    },
@@ -407,8 +419,8 @@
   ],
   "methods": [
    {
-    "sig": "findByCategory(categoryId)",
-    "inp": "categoryId: Integer",
+    "sig": "findByCategory(categoryId, includeInactive = False)",
+    "inp": "categoryId: Integer, includeInactive: Boolean = False (optional)",
     "out": "List<M_MenuItem>",
     "acc": "public"
    },
@@ -437,8 +449,8 @@
     "acc": "public"
    },
    {
-    "sig": "deactivate()",
-    "inp": "None",
+    "sig": "setActive(flag)",
+    "inp": "flag: Boolean",
     "out": "Boolean",
     "acc": "public"
    },
@@ -449,8 +461,8 @@
     "acc": "public"
    },
    {
-    "sig": "saveStatus(status)",
-    "inp": "status: String",
+    "sig": "saveStatus(isAvailable)",
+    "inp": "isAvailable: Boolean",
     "out": "Boolean",
     "acc": "public"
    },
@@ -486,6 +498,12 @@
    }
   ],
   "methods": [
+   {
+    "sig": "findOrCreateBySession(tableSessionId)",
+    "inp": "tableSessionId: String",
+    "out": "M_Cart",
+    "acc": "public"
+   },
    {
     "sig": "addItem(cartItem)",
     "inp": "cartItem: M_CartItem",
@@ -559,8 +577,8 @@
   ],
   "methods": [
    {
-    "sig": "create(itemId, qty, notes)",
-    "inp": "itemId: Integer, qty: Integer, notes: String",
+    "sig": "create(cartId, itemId, qty, notes, unitPrice)",
+    "inp": "cartId: Integer, itemId: Integer, qty: Integer, notes: String, unitPrice: Decimal",
     "out": "M_CartItem",
     "acc": "public"
    },
@@ -670,6 +688,12 @@
     "acc": "public"
    },
    {
+    "sig": "findByStatus(statuses)",
+    "inp": "statuses: List<OrderStatus>",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
     "sig": "findAwaitingCash()",
     "inp": "None",
     "out": "List<M_Order>",
@@ -702,6 +726,12 @@
    {
     "sig": "findExpired()",
     "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
+   {
+    "sig": "findOpenByTableSession(tableSessionId)",
+    "inp": "tableSessionId: String",
     "out": "List<M_Order>",
     "acc": "public"
    }
@@ -791,21 +821,9 @@
   ],
   "methods": [
    {
-    "sig": "enqueue(order)",
-    "inp": "order: M_Order",
-    "out": "Boolean",
-    "acc": "public"
-   },
-   {
     "sig": "getPendingOrders()",
     "inp": "None",
     "out": "List<M_Order>",
-    "acc": "public"
-   },
-   {
-    "sig": "remove(orderId)",
-    "inp": "orderId: Integer",
-    "out": "Boolean",
     "acc": "public"
    }
   ]
@@ -969,6 +987,18 @@
     "inp": "waiterId: Integer",
     "out": "List<M_ServiceEvent>",
     "acc": "public"
+   },
+   {
+    "sig": "unassignAll(waiterId)",
+    "inp": "waiterId: Integer",
+    "out": "Integer",
+    "acc": "public"
+   },
+   {
+    "sig": "findUnassigned()",
+    "inp": "None",
+    "out": "List<M_ServiceEvent>",
+    "acc": "public"
    }
   ]
  },
@@ -1012,14 +1042,14 @@
   ],
   "methods": [
    {
-    "sig": "notify(total, paymentOptions)",
-    "inp": "total: Decimal, paymentOptions: List",
+    "sig": "notify(orderId, total, paymentOptions)",
+    "inp": "orderId: Integer, total: Decimal, paymentOptions: List",
     "out": "Boolean",
     "acc": "public"
    },
    {
-    "sig": "notifyRejection(reason)",
-    "inp": "reason: String",
+    "sig": "notifyRejection(orderId, reason)",
+    "inp": "orderId: Integer, reason: String",
     "out": "Boolean",
     "acc": "public"
    },
@@ -1077,8 +1107,8 @@
   ],
   "methods": [
    {
-    "sig": "create(revenue, dailyRevenue, orders, topItems)",
-    "inp": "revenue: Decimal, dailyRevenue: Dictionary, orders: Dictionary, topItems: List",
+    "sig": "create(revenue, orders, topItems, daily_revenue)",
+    "inp": "revenue: Decimal, orders: Dictionary, topItems: List, daily_revenue: Dictionary",
     "out": "M_SalesReport",
     "acc": "public"
    },
@@ -1527,6 +1557,12 @@
   ],
   "methods": [
    {
+    "sig": "displayQueue(orders)",
+    "inp": "orders: List<M_Order>",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
     "sig": "displayOrderDetails(order)",
     "inp": "order: M_Order",
     "out": "HTML",
@@ -1584,8 +1620,8 @@
   ],
   "methods": [
    {
-    "sig": "displayPaymentInfo(info)",
-    "inp": "info: Object",
+    "sig": "displayPaymentInfo(total, methods, remainingTime)",
+    "inp": "total: Decimal, methods: List, remainingTime: Integer",
     "out": "HTML",
     "acc": "public"
    },
@@ -1718,6 +1754,12 @@
   ],
   "methods": [
    {
+    "sig": "displayBoard(orders)",
+    "inp": "orders: List<M_Order>",
+    "out": "HTML",
+    "acc": "public"
+   },
+   {
     "sig": "displayOrderDetails(order)",
     "inp": "order: M_Order",
     "out": "HTML",
@@ -1793,8 +1835,8 @@
     "acc": "public"
    },
    {
-    "sig": "displayItemsAndTable(order)",
-    "inp": "order: M_Order",
+    "sig": "displayItemsAndTable(tasks)",
+    "inp": "tasks: List<M_Order>",
     "out": "HTML",
     "acc": "public"
    },
@@ -1973,8 +2015,8 @@
     "acc": "public"
    },
    {
-    "sig": "selectCreateOrUpdate(details, role)",
-    "inp": "details: Dictionary, role: String",
+    "sig": "selectCreateOrUpdate(details, roleId)",
+    "inp": "details: Dictionary, roleId: Integer",
     "out": "Void",
     "acc": "public"
    }
@@ -2190,8 +2232,8 @@
     "acc": "public"
    },
    {
-    "sig": "selectItem(itemId, status)",
-    "inp": "itemId: Integer, status: String",
+    "sig": "selectItem(itemId, isAvailable)",
+    "inp": "itemId: Integer, isAvailable: Boolean",
     "out": "Void",
     "acc": "public"
    },
@@ -2237,6 +2279,16 @@
    {
     "name": "hashAlgorithm",
     "type": "String",
+    "acc": "private"
+   },
+   {
+    "name": "maxLoginFailures",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "lockoutMinutes",
+    "type": "Integer",
     "acc": "private"
    }
   ],
@@ -2358,20 +2410,20 @@
     "acc": "public"
    },
    {
-    "sig": "setAvailability(itemId, status)",
-    "inp": "itemId: Integer, status: Boolean",
+    "sig": "setAvailability(itemId, isAvailable)",
+    "inp": "itemId: Integer, isAvailable: Boolean",
     "out": "Boolean",
     "acc": "public"
    },
    {
     "sig": "validateItem(data)",
-    "inp": "data: Map",
+    "inp": "data: Dictionary",
     "out": "Boolean",
     "acc": "private"
    },
    {
     "sig": "validateCategory(data)",
-    "inp": "data: Map",
+    "inp": "data: Dictionary",
     "out": "Boolean",
     "acc": "private"
    },
@@ -2395,6 +2447,16 @@
     "name": "maxItemQuantity",
     "type": "Integer",
     "acc": "private"
+   },
+   {
+    "name": "maxCartLines",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "maxOrderItems",
+    "type": "Integer",
+    "acc": "private"
    }
   ],
   "methods": [
@@ -2411,27 +2473,21 @@
     "acc": "public"
    },
    {
-    "sig": "updateCart(cartItemId, qty, notes)",
-    "inp": "cartItemId: Integer, qty: Integer, notes: String",
+    "sig": "updateCart(sessionId, cartItemId, qty, notes)",
+    "inp": "sessionId: String, cartItemId: Integer, qty: Integer, notes: String",
     "out": "M_Cart / Error",
     "acc": "public"
    },
    {
-    "sig": "removeItem(cartItemId)",
-    "inp": "cartItemId: Integer",
+    "sig": "removeItem(sessionId, cartItemId)",
+    "inp": "sessionId: String, cartItemId: Integer",
     "out": "M_Cart",
     "acc": "public"
    }
   ]
  },
  "C_OrderController": {
-  "attrs": [
-   {
-    "name": "processedRequestIds",
-    "type": "Set",
-    "acc": "private"
-   }
-  ],
+  "attrs": [],
   "methods": [
    {
     "sig": "submitOrder(sessionId, requestId)",
@@ -2462,6 +2518,12 @@
    }
   ],
   "methods": [
+   {
+    "sig": "getPendingOrders()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
    {
     "sig": "getOrder(orderId)",
     "inp": "orderId: Integer",
@@ -2498,8 +2560,8 @@
   ],
   "methods": [
    {
-    "sig": "getPaymentInfo(orderId)",
-    "inp": "orderId: Integer",
+    "sig": "getPaymentInfo(orderId, sessionId)",
+    "inp": "orderId: Integer, sessionId: String",
     "out": "Dictionary",
     "acc": "public"
    },
@@ -2528,6 +2590,12 @@
     "acc": "public"
    },
    {
+    "sig": "getCashOrderStatus(orderId)",
+    "inp": "orderId: Integer",
+    "out": "Dictionary",
+    "acc": "public"
+   },
+   {
     "sig": "recheckPayable(order)",
     "inp": "order: M_Order",
     "out": "Boolean",
@@ -2551,20 +2619,20 @@
   ],
   "methods": [
    {
-    "sig": "getOrderStatus(orderId, accessScope)",
-    "inp": "orderId: Integer, accessScope: Object",
+    "sig": "getOrderStatus(orderId, sessionId)",
+    "inp": "orderId: Integer, sessionId: String",
     "out": "Dictionary / Error",
     "acc": "public"
    },
    {
-    "sig": "verifyAccessScope(orderId, scope)",
-    "inp": "orderId: Integer, scope: Object",
+    "sig": "verifyAccessScope(orderId, sessionId)",
+    "inp": "orderId: Integer, sessionId: String",
     "out": "Boolean",
     "acc": "private"
    },
    {
-    "sig": "refreshStatus(orderId)",
-    "inp": "orderId: Integer",
+    "sig": "refreshStatus(orderId, sessionId)",
+    "inp": "orderId: Integer, sessionId: String",
     "out": "Dictionary",
     "acc": "public"
    }
@@ -2579,6 +2647,12 @@
    }
   ],
   "methods": [
+   {
+    "sig": "getPreparationBoard()",
+    "inp": "None",
+    "out": "List<M_Order>",
+    "acc": "public"
+   },
    {
     "sig": "getOrder(orderId)",
     "inp": "orderId: Integer",
@@ -2656,8 +2730,8 @@
     "acc": "public"
    },
    {
-    "sig": "verifyAssignedWaiter(order, waiterId)",
-    "inp": "order: M_Order, waiterId: Integer",
+    "sig": "verifyAssignedWaiter(serviceEvent, waiterId)",
+    "inp": "serviceEvent: M_ServiceEvent, waiterId: Integer",
     "out": "Boolean",
     "acc": "private"
    },
@@ -2744,9 +2818,9 @@
     "acc": "public"
    },
    {
-    "sig": "releaseTable(tableId)",
-    "inp": "tableId: Integer",
-    "out": "Boolean / Error",
+    "sig": "releaseTable(tableId, confirmed)",
+    "inp": "tableId: Integer, confirmed: Boolean",
+    "out": "Boolean / confirmationRequired",
     "acc": "public"
    }
   ]

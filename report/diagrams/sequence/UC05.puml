@@ -1,5 +1,11 @@
 @startuml
 !include common_seq.inc
+skinparam maxMessageSize 380
+skinparam ParticipantPadding 4
+skinparam defaultFontSize 18
+skinparam note {
+FontSize 18
+}
 mainframe sd UC05 Make Payment
 actor ":Customer" as C
 boundary ":PaymentPage" as PP
@@ -10,46 +16,63 @@ entity "cashPayment:Payment" as CPAY
 entity "newPayment:Payment" as NP
 
 C -> PP ++ : openPaymentRequest()
-PP -> PC ++ : getPaymentInfo(orderId)
+PP -> PC ++ : getPaymentInfo(orderId, sessionId)
 PC -> O ++ : findById(orderId)
 return status, deadline, tableSessionId, total
-return paymentInfo
-PP -> C : displayPaymentInfo(total, methods, remaining time)
-C -> PP : selectMethod(method)
-PP -> PC ++ : pay(orderId, sessionId, method)
-PC -> O ++ : findById(orderId)
-return status, deadline, tableSessionId
-PC -> PC : recheckPayable(order)
 alt order does not belong to the session (A2)
   PC --> PP : accessDenied
   PP -> C : denyDisclosure()
-else repeated request (A4)
-  PC --> PP : existing result
-  PP -> C : showExistingResult()
-else order not payable (A5)
-  PC --> PP : currentStatus
-  PP -> C : showCurrentStatus()
-else cash selected (A1)
-  create CPAY
-  PC -> CPAY : <<create>>(orderId, Cash, amount, status = Pending)
-  PC --> PP : cash payment pending (orderId, amount)
-  PP -> C : showCashInstruction(orderId, amount)\n"Please pay at the counter"
-  note over PC, O : Order stays Awaiting Payment; payment is completed in UC11.
-else non-cash method, payable (now < deadline)
-  PC -> PC : simulateSuccessfulPayment()
-  alt cash payment already exists for the order
-    PC -> P ++ : updateMethod(method)
-    return updated
-    PC -> P ++ : setStatus(Success)
-    return updated
-  else no payment yet
-    create NP
-    PC -> NP : <<create>>(orderId, method, amount, status = Success)
+else order belongs to the session
+  PC --> PP : paymentInfo
+  PP -> C : displayPaymentInfo(total, methods, remaining time)
+  C -> PP : selectMethod(method)
+  PP -> PC : pay(orderId, sessionId, method)
+  PC -> O ++ : findById(orderId)
+  return status, deadline, tableSessionId
+  alt order does not belong to the session (A2)
+    PC --> PP : accessDenied
+    PP -> C : denyDisclosure()
+  else order belongs to the session
+    PC -> PC : recheckPayable(order)
+    PC -> P ++ : getPayment(orderId)
+    return payment or none
+    alt same method already recorded (A4)
+      PC --> PP : existing result
+      PP -> C : showExistingResult()
+    else otherwise not payable (A5)
+      PC --> PP : currentStatus
+      PP -> C : showCurrentStatus()
+    else payable and Cash (A1)
+      create CPAY
+      PC -> CPAY : <<create>>(orderId, Cash, amount, status = Pending)
+      PC --> PP : cash payment pending (orderId, amount)
+      PP -> C : showCashInstruction(orderId, amount)\n"Please pay at the counter"
+      note over PC, O : Order stays Awaiting Payment;\npayment is completed in UC11.
+    else payable and non-cash
+      PC -> PC : simulateSuccessfulPayment()
+      note over PC, NP : One transaction: the order is set to Paid first;\nthe payment is written only if that update succeeds.
+      PC -> O ++ : setStatus(Paid)
+      return updated or not
+      alt updated
+        alt cash payment already exists for the order
+          PC -> P ++ : updateMethod(method)
+          return updated
+          PC -> P ++ : setStatus(Success)
+          return updated
+        else no payment yet
+          create NP
+          PC -> NP : <<create>>(orderId, method, amount, status = Success)
+        end
+        PC --> PP : paymentSuccess
+        PP -> C : notifyPaid()
+      else not updated (status has changed)
+        PC -> O ++ : findById(orderId)
+        return current status
+        PC --> PP : currentStatus
+        PP -> C : showCurrentStatus()
+      end
+    end
   end
-  PC -> O ++ : setStatus(Paid)
-  deactivate O
-  PC --> PP : paymentSuccess
-  PP -> C : notifyPaid()
 end
 deactivate PC
 deactivate PP

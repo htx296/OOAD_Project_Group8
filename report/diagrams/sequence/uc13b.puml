@@ -15,7 +15,7 @@ alt Delete
   note right of I : checks order_items and cart_items
   return referenced
   alt referenced (A2)
-    C -> I ++ : deactivate()
+    C -> I ++ : setActive(false)
     return done
     C -> C : invalidateMenuCache()
     C --> P : itemDeactivated

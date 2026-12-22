@@ -16,7 +16,7 @@ alt Manager permission granted
   return accounts, roles
   C --> P : accountList
   P -> M : displayAccountsAndRoles()
-  M -> P : selectCreateOrUpdate(details, role)
+  M -> P : selectCreateOrUpdate(details, roleId)
   P -> C : saveAccount(details, roleId)
   C -> S ++ : isUsernameUnique(username, excludeStaffId)
   return uniqueResult

@@ -149,3 +149,32 @@ F2 empty paragraph before References removed (no blank page); F3/F20 availabilit
 - UC12 spec: Usage, steps 9-10 (Release table), A5 (order not Paid → confirm), A6 (already released), postcondition. New: V_HistoryPage.releaseTable/confirmRelease/showTableReleased, C_HistoryController.releaseTable(tableId).
 - Figures redrawn: 3.8 (note), 3.12a, 3.17b, 3.18 (releaseLock opt removed), 3.19a (opt Release table), 4.3b, 4.4b (new methods; C_MenuController box synced to validateItem/validateCategory), 4.10a (UI re-shot). Sources r5/C01/src.
 - UI /home/user/qr_cafe_ui: TABLE_LOCK_TIMEOUT_MINUTES=120; history screen "In use" badge + "Release table" button (confirm modal when unpaid), route staff:release_table.
+
+## [R6-P4] UI prototype, Figs 4.6/4.10a/4.11b/4.12/4.13, section 4.4 text (sources r6/P4; backup docx_work/backup_before_R6_P4.docx)
+- m27: "My Orders" button removed (Fig 4.6 re-shot).
+- M17/M18: Orders & Transactions has a Table filter; In use + Release table also on Pending rows; confirmation when the table has an unpaid open order; 4.4.2.14 wording canonical; Fig 4.10a re-composed.
+- m19: "Edit Role" -> "Edit" (form: full name, username, role, new password); Fig 4.11b re-composed; 4.4.2.13.
+- m18: Export CSV and Avg. order value removed; "Orders by Status" table added (sums to 412); Fig 4.12; 4.4.2.15.
+- m16: Fig 4.13 guard [valid and free or same phone], Cart -> Digital Menu, Order Status -> Digital Menu ("order again"), V_OrderStatusPage label (r6/P4/flows.py); 4.4.3 sentence.
+- m20 (4.4.2.11), m21 (every 5 s in 4.4 text), m11 ("deleted 7 days after it was saved", 4.4.2.1).
+
+## [R6-P2]
+- Specs: UC07/UC08/UC11/UC12 5 s refresh; UC10 A1 (m20); UC11 step 6 Paid-first in one transaction (M02); UC12 steps 8, 10, A5, A6, postcondition (C01, C02, M18, m11); UC13 inactive records (M15); UC14 A3 open-task procedure (m09).
+- Figures (sources r6/P2/src): 3.14 (M08, M19), 3.15 (M08), 3.16 and 3.21 (m14 isAvailable/roleId), 3.17a (M04), 3.17b (M03), 3.18 (C03, M02), 3.19a (C01, C02, m02, m21), 3.19b (M11), 3.20a (M15, m08), 3.20b (setActive).
+- 3.5 NFR: polling list (m21), indexes -> Section 4.3 (m12), "after they were saved" (m11).
+
+## [R6-P1] Chapter 3 customer side (sources and apply.py in r6/P1; backup docx_work/backup_before_R6_P1.docx)
+- C01/M13: Fig 3.8 (guards, resume only on locked_by = deviceToken, release ends the session, one-transaction row-lock note); UC01 step 3, A3; Table lock rule.
+- C03/M02/m04: Fig 3.12a getPaymentInfo(orderId, sessionId) + denied branch, ownership before recheckPayable, exclusive guards, getPayment(orderId) lookup, setStatus(Paid) first with [updated]/[not updated], one-transaction note; UC05 steps 1, 4, A2, A4, A5.
+- M05/M06: Fig 3.10 sessionId on update/remove, foreign line rejected, findOrCreateBySession(tableSessionId), create(cartId, ..., unitPrice); UC03 steps 2, 5, new A4.
+- M06/M08/m02/M16: Fig 3.11 findOrCreateBySession, KitchenQueue lifeline and enqueue removed, showStatus removed; UC04 step 5, A3.
+- M07/m21: Fig 3.13 loop every 5 s with refreshStatus(orderId, sessionId), verifyAccessScope(orderId, sessionId), denied branch.
+- M14: Fig 3.2 "locked by another phone" decision; intro sentence.
+- m03/m05-m07/m22: 3.3 and 3.4 intro sentences, Fig 3.6 intro. m11: UC01 step 4. m21/M16: polling and shared-cache rule in 3.1.
+- Figs 3.10 and 3.12a use font size 18 and wider message wrap (6.4 / 6.2 pt effective).
+- M15: item form has an Active switch (reactivation); Fig 4.11b re-composed; 4.4.2.12.
+
+## [R6-P3] Chapter 4 sections 4.1-4.3 + m11 in Chapter 2 (scripts/PNGs r6/P3: edit.py, *_r6.py, figsplit6.py; backup docx_work/backup_before_R6_P3.docx)
+- Class tables: C01 (releaseLock removed, endSession/releaseIdleLocks end the session), C02/M18 releaseTable(tableId, confirmed) + M_Order.findOpenByTableSession, C03 getCashOrderStatus, M02, M03, M04, M05, M06, M07, M08, M11 findById, M12 touch(), M15 (includeInactive = False optional, setActive), M16 (shared cache, processedRequestIds removed), M19, m03, m08, m13, m14, m15, m22, m23, m25, m28 (bold descriptions unbolded).
+- DB/4.3: M01, M13 sentence, m10, m26, m28 column widths. 4.1 text: M09, m01, m21, M16. Ch2 m11.
+- Figures 4.1b, 4.1c (M09, m24), 4.2 (m01, m25), 4.3a/b, 4.4a/b (M10), 4.5 (ERD legend note, m01).

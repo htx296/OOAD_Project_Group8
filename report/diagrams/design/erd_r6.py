@@ -8,7 +8,8 @@ root=etree.fromstring(zipfile.ZipFile(DOCX).read('word/document.xml')); body=lis
 T={}; order=[]
 for i,e in enumerate(body):
     m=re.fullmatch(r'(\w+) Table',ptxt(e).strip()) if e.tag==W+'p' else None
-    if m and body[i+1].tag==W+'tbl':
+    # staff_login_throttles: technical table without relationships, left out of the figure
+    if m and m.group(1)!='staff_login_throttles' and body[i+1].tag==W+'tbl':
         rs=rows(body[i+1])
         if cell_text(cells(rs[0])[1])!='Fieldname': continue
         cols=[]

@@ -8,10 +8,10 @@ entity ":MenuItem" as I
 entity ":Category" as G
 M -> P ++ : openMenuManagement()
 P -> C ++ : getMenuAndCategories()
-C -> G ++ : findAll()
+C -> G ++ : findAll(includeInactive)
 return categories
 loop for each category
-  C -> I ++ : findByCategory(categoryId)
+  C -> I ++ : findByCategory(categoryId, includeInactive)
   return items
 end
 return records
@@ -22,32 +22,29 @@ M -> P : submitChange(data)
 P -> C ++ : saveChange(data)
 alt menu item
   C -> C : validateItem(data)
-  alt valid item
-    C -> G ++ : exists(categoryId)
-    return valid / invalid
-    alt category exists
-      C -> I ++ : save(data)
-      return saved
-      C -> C : invalidateMenuCache()
-      C --> P : refreshedMenu
-      P -> M : showUpdatedMenu()
-    else else (invalid category, A1)
-      C --> P : validationErrors
-      P -> M : requestCorrection()
-    end
-  else else (missing name or invalid price, A1)
+  C -> G ++ : exists(categoryId)
+  return valid / invalid
+  alt valid item and existing category
+    C -> I ++ : save(data)
+    return saved
+    C -> C : invalidateMenuCache()
+    C --> P : refreshedMenu
+    P -> M : showUpdatedMenu()
+  else else (name, price, category or image invalid, A1)
     C --> P : validationErrors
     P -> M : requestCorrection()
   end
 else category
   C -> C : validateCategory(data)
-  alt valid category
+  C -> G ++ : isNameUnique(name, excludeId)
+  return unique / used
+  alt name present and unique
     C -> G ++ : save(data)
     return saved
     C -> C : invalidateMenuCache()
     C --> P : refreshedMenu
     P -> M : showUpdatedMenu()
-  else else (empty or duplicate name, A1)
+  else else (missing or duplicate name, A3)
     C --> P : validationErrors
     P -> M : requestCorrection()
   end
