@@ -1,0 +1,27 @@
+{# UC14 create (acct is None) or update. Loaded into #accAction-body. A password is never put back into this form. #}
+<form hx-post="{% if acct %}{% url 'management:account_edit' acct.staff_id %}{% else %}{% url 'management:account_create' %}{% endif %}"
+      hx-target="#acc-table" hx-include="#acc-filters" hx-disabled-elt="find button[type=submit]" hx-swap="innerHTML" novalidate>
+  {% csrf_token %}
+  <div class="modal-header"><h2 class="modal-title h5" id="accActionTitle">{% if acct %}Edit Staff Account{% else %}Create Staff Account{% endif %}</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body"><div class="row g-3">
+    {% if errors.general %}<div class="col-12"><div class="alert alert-danger py-2 mb-0" role="alert"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>{{ errors.general }}</div></div>{% endif %}
+    <div class="col-12"><label class="form-label fw-semibold" for="ac-name">Full Name <span class="text-danger" aria-hidden="true">*</span></label>
+      <input class="form-control {% if errors.full_name %}is-invalid{% endif %}" id="ac-name" name="full_name" required maxlength="100" value="{{ v.full_name }}" autocomplete="off" placeholder="e.g. Hoang Thi Linh…">
+      {% if errors.full_name %}<div class="invalid-feedback">{{ errors.full_name }}</div>{% endif %}</div>
+    <div class="col-md-7"><label class="form-label fw-semibold" for="ac-user">Username <span class="text-danger" aria-hidden="true">*</span></label>
+      <input class="form-control {% if errors.username %}is-invalid{% endif %}" id="ac-user" name="username" required maxlength="50" value="{{ v.username }}" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. waiter.linh">
+      {% if errors.username %}<div class="invalid-feedback">{{ errors.username }}</div>{% else %}<div class="form-text">Saved in small letters.</div>{% endif %}</div>
+    <div class="col-md-5"><label class="form-label fw-semibold" for="ac-role">Role <span class="text-danger" aria-hidden="true">*</span></label>
+      <select class="form-select {% if errors.role %}is-invalid{% endif %}" id="ac-role" name="staff_role" required>{% for r in roles %}<option {% if r == v.role %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+      {% if errors.role %}<div class="invalid-feedback">{{ errors.role }}</div>{% endif %}</div>
+    <div class="col-12"><label class="form-label fw-semibold" for="ac-pw">{% if acct %}New password <span class="fw-normal text-body-secondary">(leave empty to keep the current one)</span>{% else %}Password <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+      <div class="input-group {% if errors.password %}has-validation{% endif %}">
+        <input type="text" class="form-control {% if errors.password %}is-invalid{% endif %}" id="ac-pw" name="password" {% if not acct %}required{% endif %} minlength="{{ min_pw }}" autocomplete="new-password" spellcheck="false">
+        <button type="button" class="btn btn-outline-secondary" onclick="genPassword('ac-pw')"><i class="bi bi-shuffle" aria-hidden="true"></i> Generate</button>
+        {% if errors.password %}<div class="invalid-feedback">{{ errors.password }}</div>{% endif %}</div>
+      <div class="form-text"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>At least {{ min_pw }} characters. Stored hashed; it can't be shown again after saving, so give it to the staff member now.{% if acct %} A new password or a new role signs this person out at once.{% endif %}</div></div>
+  </div></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary btn-touch" data-bs-dismiss="modal">Cancel</button>
+    <button type="submit" class="btn btn-primary btn-touch"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>{% if acct %}Save Changes{% else %}Create Account{% endif %}</button></div>
+</form>
