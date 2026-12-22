@@ -58,11 +58,11 @@
     var q = document.getElementById('qty'); if (!q) return;
     var t = document.getElementById('add-total'), p = +t.dataset.price, fmt = new Intl.NumberFormat('en-US');
     function clamp(v) { v = parseInt(v, 10); return isNaN(v) ? 1 : Math.min(20, Math.max(1, v)); }
-    function render() {
-      var typed = parseInt(q.value, 10);
-      if (typed < 1 || typed > 20 || isNaN(typed)) showToast('Quantity must be between 1 and 20.', 'error');
-      update();
-    }
+    // A typed value out of range stays in the box (and cannot be submitted) until the customer fixes it.
+    function valid() { return /^\d+$/.test(q.value) && +q.value >= 1 && +q.value <= 20; }
+    var last = 0;   // leaving the box and pressing Add happen together: say it once
+    function reject() { if (Date.now() - last > 1000) showToast('Quantity must be between 1 and 20.', 'error'); last = Date.now(); }
+    function render() { if (valid()) update(); else reject(); }
     function update() { q.value = clamp(q.value); t.textContent = fmt.format(p * q.value) + ' ₫'; }
     function step(by) {
       var next = clamp(q.value) + by;
@@ -71,7 +71,8 @@
     }
     document.getElementById('qty-minus').onclick = function () { step(-1); };
     document.getElementById('qty-plus').onclick = function () { step(1); };
-    q.addEventListener('change', render); q.addEventListener('blur', render);
+    q.addEventListener('change', render);
+    q.form.addEventListener('submit', function (e) { if (!valid()) { e.preventDefault(); reject(); q.focus(); } });
     q.addEventListener('focus', function () { q.select(); });
   })();
 </script>

@@ -6,7 +6,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from ordering.models import Order, OrderStatus, Payment, PaymentMethod, PaymentStatus
+from ordering.models import Order, OrderStatus, Payment, PaymentMethod, PaymentStatus, Table
 from ordering.services import expire_unpaid_orders
 from staff.models import StaffAccount
 from staff.services.common import ZERO_AMOUNT, _serialize_order_for_staff
@@ -26,12 +26,18 @@ def _why_not_waiting(q: str) -> str:
     number = q.lstrip("#").strip()
     if not (number.isascii() and number.isdecimal() and len(number) < 19):
         return ""
+    # "05" or "5" may also mean a table: then say that first, so the order state is not read as the answer.
+    table = None
+    if not q.startswith("#"):
+        table = next((n for n in Table.objects.values_list("table_number", flat=True)
+                      if q in (n, n.lstrip("0"))), None)
+    prefix = f"No cash order is waiting for table {table}. " if table else ""
     order = Order.objects.filter(order_id=int(number)).first()
     if not order:
         return ""
     if order.status == OrderStatus.AWAITING_PAYMENT:
-        return f"Order #{order.pk} is Awaiting Payment, but the customer has not chosen cash."
-    return f"Order #{order.pk} is {order.status}, so it is not waiting for cash."
+        return f"{prefix}Order #{order.pk} is Awaiting Payment, but the customer has not chosen cash."
+    return f"{prefix}Order #{order.pk} is {order.status}, so it is not waiting for cash."
 
 
 def get_cashier_context(q: str = "") -> dict:

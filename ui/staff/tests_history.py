@@ -531,6 +531,12 @@ class OrderHistoryTests(TestCase):
         self.assertContains(response, "All Tables")
         self.assertContains(response, '<option value="44" >44</option>', html=True)
 
+    def test_cashier_table_search_is_not_answered_only_with_an_order(self):
+        order = self.make_order(status=OrderStatus.PAID)
+        Table.objects.create(table_number=f"0{order.pk}", table_token="tok-clash", qr_code_url="x")
+        response = self.client.get(reverse("staff:cashier"), {"q": f"0{order.pk}"})
+        self.assertContains(response, f"No cash order is waiting for table 0{order.pk}. Order #{order.pk} is Paid")
+
     def test_cashier_search_says_the_state_of_an_order_not_waiting_for_cash(self):
         order = self.make_order(status=OrderStatus.PAID)
         response = self.client.get(reverse("staff:cashier"), {"q": f"#{order.pk}"})
