@@ -29,7 +29,7 @@ python -m venv .venv
 # 2. Tạo file cấu hình .env từ mẫu
 Copy-Item .env.example .env
 
-# 3. Tạo bảng database (14 bảng nghiệp vụ + bảng Django)
+# 3. Tạo bảng database (14 bảng nghiệp vụ, bảng khóa đăng nhập `staff_login_throttles` + bảng Django)
 .\.venv\Scripts\python.exe manage.py migrate
 
 # 4. Seed dữ liệu mẫu (4 role, 4 tài khoản staff, 10 bàn, 3 danh mục, 10 món)
@@ -165,7 +165,7 @@ Hãy tách mỗi vai trò ra **1 profile / trình duyệt riêng**:
    - **E-wallet / Bank card (mô phỏng):** nhảy thẳng `Paid`, không hiện trên Cashier.
 4. **Kitchen (Preparation):** bấm **Start Preparing** → **Mark Ready** → tự gán cho `Vo Ngoc Lan`.
 5. **Waiter:** thấy đơn xuất hiện → bấm **Confirm Served** → trang theo dõi của Customer chuyển `Served` và **ngừng poll `/tracker/`**.
-6. **Cashier (`/staff/history/`):** bấm **View Details** xem chi tiết + timeline thật; bấm **Release table** → Customer bị chuyển sang `/session-expired/` và thiết bị khác quét lại QR bàn 01 vào được `/menu/`.
+6. **Cashier (`/staff/history/`):** bấm **View Details** xem chi tiết + timeline thật; bấm **Release table** → khi Customer bấm tiếp hoặc tải lại trang thì được chuyển sang `/session-expired/`, và thiết bị khác quét lại QR bàn 01 vào được `/menu/`.
 
 ---
 
@@ -213,7 +213,7 @@ cd ui
 |---|---|---|
 | `404` khi mở `http://127.0.0.1:8000/` | Project không có route `/` | Mở `/t/<table_token>/` (khách) hoặc `/staff/login/` (nhân viên) |
 | Giao diện mất CSS/JS | Thiếu `ui/.env` nên `DEBUG=False` | Copy `.env.example` → `.env`, đảm bảo `DJANGO_DEBUG=True` |
-| `403 9` trên `/staff/waiter/tasks/list/` (hoặc queue/cashier) | Mở 2 role trong cùng 1 profile trình duyệt làm ghi đè cookie | Tách mỗi role sang 1 profile / Incognito / trình duyệt khác |
+| `403` trên `/staff/waiter/tasks/list/` (hoặc queue/cashier) | Mở 2 role trong cùng 1 profile trình duyệt làm ghi đè cookie | Tách mỗi role sang 1 profile / Incognito / trình duyệt khác |
 | `403 CSRF verification failed` qua HTTPS tunnel | Thiếu `DJANGO_CSRF_TRUSTED_ORIGINS` | Kiểm tra `DJANGO_CSRF_TRUSTED_ORIGINS=https://*.trycloudflare.com` trong `ui/.env` và restart `runserver` |
 | `Table XX Is In Use` | Thiết bị khác đang giữ khóa bàn (timeout 2 giờ) | Vào Cashier `/staff/history/` bấm **Release table** |
 | Tự chuyển sang `/session-expired/` | Chưa quét QR, sai `device_token`, quá 2h idle, hoặc Cashier đã Release bàn | Quét lại mã QR `/t/<table_token>/` |

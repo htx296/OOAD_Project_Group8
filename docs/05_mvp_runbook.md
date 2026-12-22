@@ -126,7 +126,7 @@ cd ui
 
 ## 5. Checklist Nghiệm Thu M2 (Trên MySQL 8.0 + 2 Thiết bị thật)
 
-- [ ] **Schema MySQL 8.0:** `SHOW TABLES;` đủ 14 bảng nghiệp vụ; `SHOW INDEX` đủ 9 indexes theo §4.3.2 (`orders(status, created_at)`, `orders(table_session_id)`, `UNIQUE orders(request_id)`, `order_items(order_id)`, `cart_items(cart_id)`, `UNIQUE payments(order_id)`, `service_events(waiter_id, served_at)`, `staff_sessions(staff_id)`, `table_sessions(table_id, is_active)`).
+- [ ] **Schema MySQL 8.0:** `SHOW TABLES;` đủ 14 bảng nghiệp vụ và bảng `staff_login_throttles`; `SHOW INDEX` đủ 9 indexes theo §4.3.2 (`orders(status, created_at)`, `orders(table_session_id)`, `UNIQUE orders(request_id)`, `order_items(order_id)`, `cart_items(cart_id)`, `UNIQUE payments(order_id)`, `service_events(waiter_id, served_at)`, `staff_sessions(staff_id)`, `table_sessions(table_id, is_active)`).
 - [ ] **Rollback migration:** `migrate ordering zero && migrate management zero && migrate staff zero && migrate` chạy sạch trên MySQL 8.0.
 - [ ] **Concurrency (`SELECT ... FOR UPDATE`):** *(phải chạy trên MySQL 8.0 vì SQLite không mô phỏng row-level lock)*
   - [ ] 2 thread cùng gọi `acquire_table_lock()` trên 1 bàn trống → đúng 1 `"ACQUIRED"`, 1 `"LOCKED_BY_OTHER"`, chỉ 1 `TableSession` active.
