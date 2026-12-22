@@ -117,7 +117,8 @@ items=["PK = primary key; FK = foreign key; UQ = unique; NULL = nullable (other 
 "order_items store item_name_snapshot / unit_price_snapshot so history is kept (UC13 A2).",
 "staff_accounts.is_active enables soft deactivation (UC14 A3).",
 "orders.payment_deadline is enforced by APScheduler to auto-cancel unpaid orders (UC05 A3).",
-"notifications.recipient_id holds a staff_id or a table_session_id (recipient_type); it has no FK."]
+"notifications.recipient_id holds a staff_id or a table_session_id (recipient_type); it has no FK.",
+"An order has at least one order_items row; the application enforces this, not the schema."]
 lines=[]
 for t in items: lines+= [('\u2022 '+wrap(cv,t,FS-.5,lw-12)[0],)] if False else [("\u2022 " if j==0 else "   ")+l.strip() for j,l in enumerate(wrap(cv,t,FS-.5,lw-12))]
 lh=LH-.3; sym=30

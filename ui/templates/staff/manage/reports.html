@@ -1,15 +1,13 @@
 {% extends "staff/base_staff.html" %}
 {% load static %}
-{% comment %} Boundary: V_SalesReportPage (UC15 View Sales Reports) {% endcomment %}
+{% comment %} Boundary: V_SalesReportPage (UC15 Generate Sales Report) {% endcomment %}
 {% block title %}Sales Reports{% endblock %}
 {% block page_title %}Sales Reports{% endblock %}
 {% block page_subtitle %}Revenue, orders and best sellers{% endblock %}
 
-{% block header_actions %}<a id="btnExport" class="btn btn-outline-primary btn-touch d-inline-flex align-items-center" href="{% url 'management:reports_export' %}?preset={{ preset }}&from={{ from_iso }}&to={{ to_iso }}"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i><span class="d-none d-sm-inline">Export CSV</span><span class="d-sm-none visually-hidden">Export CSV</span></a>{% endblock %}
-
 {% block content %}
 <form id="range-form" class="card border-0 shadow-sm mb-3" hx-get="{% url 'management:reports_partial' %}" hx-target="#report-body" hx-trigger="submit" hx-indicator="#report-loading" hx-disabled-elt="find .btn-apply"
-      hx-on::after-request="history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(new FormData(this))); document.getElementById('btnExport').href = '{% url 'management:reports_export' %}?' + new URLSearchParams(new FormData(this))">
+      hx-on::after-request="history.replaceState(null, '', location.pathname + '?' + new URLSearchParams(new FormData(this)))">
   <div class="card-body d-flex flex-column flex-lg-row align-items-lg-center gap-3">
     <div class="range-seg btn-group w-100 w-lg-auto" role="group" aria-label="Date range">
       {% for val, label in presets %}
