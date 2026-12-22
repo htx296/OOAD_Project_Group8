@@ -57,4 +57,20 @@ if ! curl -fsS --max-time 10 --retry 5 --retry-delay 1 --retry-all-errors "${HEA
   exit 1
 fi
 
+# Background jobs (run_jobs). The unit is copied on every deploy, so a change to it is picked up.
+# A failure here does not roll back: the web app is healthy, and restoring the backup would lose new orders.
+if [[ -f "${APP_DIR}/deploy/qrcafe-jobs.service" ]]; then
+  echo "[deploy] Installing and restarting qrcafe-jobs..."
+  if ! { sudo install -m 644 "${APP_DIR}/deploy/qrcafe-jobs.service" /etc/systemd/system/qrcafe-jobs.service \
+      && sudo systemctl daemon-reload \
+      && sudo systemctl enable qrcafe-jobs \
+      && sudo systemctl restart qrcafe-jobs \
+      && sleep 3 \
+      && systemctl is-active --quiet qrcafe-jobs; }; then
+    echo "[deploy] ${TARGET_TAG} is serving, but qrcafe-jobs is NOT running: unpaid orders will not expire." >&2
+    echo "[deploy] Check: journalctl -u qrcafe-jobs -n 50" >&2
+    exit 1
+  fi
+fi
+
 echo "[deploy] Deployed ${TARGET_TAG} successfully."

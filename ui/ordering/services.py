@@ -16,6 +16,7 @@ import secrets
 
 from django.conf import settings
 from django.db import IntegrityError, connection, transaction
+from django.db.models import Sum
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -51,6 +52,11 @@ DEVICE_TOKEN_COOKIE = "device_token"
 DEVICE_TOKEN_MAX_AGE = 30 * 24 * 3600  # 30 days
 SESSION_TOUCH_INTERVAL_SECONDS = 60
 MAX_ITEM_QTY = 20
+# One cart is one order. No real table needs more; the limits stop a runaway or hostile phone.
+MAX_CART_LINES = 50
+MAX_ORDER_CUPS = 100
+# The largest amount DECIMAL(10,2) holds: the type of orders.total_amount, payments.amount and subtotal.
+MAX_ORDER_TOTAL = Decimal("99999999.99")
 MAX_NOTE_LEN = 255
 ZERO_AMOUNT = Decimal("0.00")
 CONTACT_RETENTION_DAYS = 7
@@ -439,25 +445,36 @@ def add_to_cart(session: TableSession, item_id: int, qty: int, note: str | None)
     with transaction.atomic():
         cart = _lock_cart(session)
         line = CartItem.objects.filter(cart=cart, item=item, notes=clean_note).first()
-        added = qty
+        if not line and CartItem.objects.filter(cart=cart).count() >= MAX_CART_LINES:
+            return False, f"Your cart already has {MAX_CART_LINES} lines, the most for one order. Nothing was added."
+        line_room = MAX_ITEM_QTY - (line.quantity if line else 0)
+        order_room = MAX_ORDER_CUPS - _cups_in(cart)
+        added = max(0, min(qty, line_room, order_room))
         if line:
-            added = max(0, min(qty, MAX_ITEM_QTY - line.quantity))
             line.quantity += added
             line.unit_price = item.price
             line.save(update_fields=["quantity", "unit_price"])
-        else:
+        elif added:
             CartItem.objects.create(
                 cart=cart,
                 item=item,
-                quantity=qty,
+                quantity=added,
                 notes=clean_note,
                 unit_price=item.price,
             )
     if not added:
-        return False, f"{item.name} is already at the limit of {MAX_ITEM_QTY} in your cart. Nothing was added."
+        if line_room <= 0:
+            return False, f"{item.name} is already at the limit of {MAX_ITEM_QTY} in your cart. Nothing was added."
+        return False, f"Your cart is at the limit of {MAX_ORDER_CUPS} items for one order. Nothing was added."
     if added < qty:
-        return True, f"Added only {added} × {item.name}: the limit is {MAX_ITEM_QTY} per cart line."
+        limit = (f"{MAX_ITEM_QTY} per cart line" if line_room <= order_room
+                 else f"{MAX_ORDER_CUPS} items for one order")
+        return True, f"Added only {added} × {item.name}: the limit is {limit}."
     return True, f"Added {qty} × {item.name}"
+
+
+def _cups_in(cart: Cart) -> int:
+    return CartItem.objects.filter(cart=cart).aggregate(total=Sum("quantity"))["total"] or 0
 
 
 def update_cart_item(
@@ -475,11 +492,13 @@ def update_cart_item(
         error = None
         update_fields = []
         if delta is not None:
-            if 1 <= line.quantity + delta <= MAX_ITEM_QTY:
+            if not 1 <= line.quantity + delta <= MAX_ITEM_QTY:
+                error = f"Quantity must be between 1 and {MAX_ITEM_QTY}."
+            elif delta > 0 and _cups_in(cart) + delta > MAX_ORDER_CUPS:
+                error = f"One order can have at most {MAX_ORDER_CUPS} items."
+            else:
                 line.quantity += delta
                 update_fields.append("quantity")
-            else:
-                error = f"Quantity must be between 1 and {MAX_ITEM_QTY}."
         if note is not None:
             line.notes = normalize_note(note)
             update_fields.append("notes")
@@ -544,6 +563,14 @@ def submit_order(
             if not lines:
                 return None, "Your cart is empty."
 
+            # A cart filled before these limits existed can still be larger.
+            if len(lines) > MAX_CART_LINES or sum(line.quantity for line in lines) > MAX_ORDER_CUPS:
+                return (
+                    None,
+                    f"One order can have at most {MAX_CART_LINES} lines and {MAX_ORDER_CUPS} items. "
+                    "Please remove some, then submit again.",
+                )
+
             for line in lines:
                 if not (line.item.is_active and line.item.is_available and line.item.category.is_active):
                     return (
@@ -580,6 +607,14 @@ def submit_order(
             # An old page (Back button, second tab) may still show another total.
             if shown_total is not None and shown_total != f"{total:.2f}":
                 return None, "Your cart or a price changed. Check the new total, then submit again."
+
+            # No line is larger than the total, so this also keeps every subtotal and the payment in range.
+            # SQLite would store a larger number and then fail on every page that reads it.
+            if total > MAX_ORDER_TOTAL:
+                return (
+                    None,
+                    "This order's total is too large to place. Please remove some items or ask our staff.",
+                )
 
             order = Order.objects.create(
                 table=session.table,

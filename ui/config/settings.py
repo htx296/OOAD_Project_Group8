@@ -174,6 +174,17 @@ PAYMENT_WINDOW_MINUTES = int(os.environ.get("PAYMENT_WINDOW_MINUTES", "10"))
 TABLE_LOCK_TIMEOUT_MINUTES = int(os.environ.get("TABLE_LOCK_TIMEOUT_MINUTES", "120"))
 STAFF_SESSION_HOURS = int(os.environ.get("STAFF_SESSION_HOURS", "12"))
 
+# Staff login lockout: after this many failures for one username from one address, refuse for a while.
+LOGIN_MAX_FAILURES = int(os.environ.get("LOGIN_MAX_FAILURES", "5"))
+LOGIN_LOCKOUT_MINUTES = int(os.environ.get("LOGIN_LOCKOUT_MINUTES", "5"))
+# Addresses of our own reverse proxy (deploy/nginx_qrcafe.conf). Only a request coming from one of
+# them may name the client address in X-Real-IP, which nginx overwrites with the real one.
+LOGIN_TRUSTED_PROXIES = [
+    p.strip()
+    for p in os.environ.get("LOGIN_TRUSTED_PROXIES", "127.0.0.1,::1").split(",")
+    if p.strip()
+]
+
 # Security & Logging configuration (MVP-03 / MVP-13)
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SAMESITE = "Lax"

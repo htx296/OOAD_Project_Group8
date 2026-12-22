@@ -51,6 +51,17 @@ class StaffAccount(models.Model):
         return django_check_password(raw_password, self.password_hash)
 
 
+class LoginThrottle(models.Model):
+    """Login attempts counted for one username and client. In the database so all workers share it."""
+
+    key = models.CharField(max_length=64, primary_key=True)  # SHA-256, see services/login_throttle.py
+    attempts = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(null=True, blank=True, db_index=True)  # the count is forgotten then
+
+    class Meta:
+        db_table = "staff_login_throttles"
+
+
 class StaffSession(models.Model):
     session_id = models.CharField(max_length=64, primary_key=True)
     staff = models.ForeignKey(

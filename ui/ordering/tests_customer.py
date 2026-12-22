@@ -536,3 +536,69 @@ class SameCartWritesAtOnceTests(TransactionTestCase):
             )
             # Adds before the removal go with the old line; adds after it start a new one.
             self.assertIn(self.quantities(), ([], [1], [2]))
+
+
+class OrderSizeTests(CustomerCase):
+    """One order stays within MAX_CART_LINES, MAX_ORDER_CUPS and what DECIMAL(10,2) holds."""
+
+    def add(self, qty, note="", item=None):
+        return self.client.post(f"/cart/add/{(item or self.item).pk}/", {"quantity": qty, "note": note},
+                                headers={"HX-Request": "true"})
+
+    def cart_quantities(self):
+        return list(CartItem.objects.order_by("cart_item_id").values_list("quantity", flat=True))
+
+    def submit(self):
+        return self.client.post("/cart/submit/", {"request_id": "size-test"})
+
+    def test_cart_stops_at_the_cup_limit(self):
+        for number in range(4):
+            self.add(20, str(number))
+        self.add(15, "4")
+        self.assertContains(self.add(20, "5"), f"Added only 5 × Latte: the limit is {svc.MAX_ORDER_CUPS} items")
+        self.assertContains(self.add(1, "6"), "Nothing was added.")
+        self.assertEqual(sum(self.cart_quantities()), svc.MAX_ORDER_CUPS)
+        self.assertEqual(len(self.cart_quantities()), 6)
+
+        line = CartItem.objects.get(notes="4")  # 15 cups, so only the order limit stops it
+        response = self.client.post(f"/cart/update/{line.pk}/", {"delta": 1})
+        self.assertContains(response, f"at most {svc.MAX_ORDER_CUPS} items")
+        self.client.post(f"/cart/update/{line.pk}/", {"delta": -1})
+        line.refresh_from_db()
+        self.assertEqual(line.quantity, 14)
+
+    def test_cart_stops_at_the_line_limit_but_an_existing_line_can_grow(self):
+        for number in range(svc.MAX_CART_LINES):
+            self.add(1, str(number))
+        self.assertContains(self.add(1, "one more"), f"already has {svc.MAX_CART_LINES} lines")
+        self.add(1, "0")
+        self.assertEqual(len(self.cart_quantities()), svc.MAX_CART_LINES)
+        self.assertEqual(sum(self.cart_quantities()), svc.MAX_CART_LINES + 1)
+
+    def test_older_oversized_cart_is_not_submitted(self):
+        cart = Cart.objects.create(table_session=self.visit)
+        for number in range(95):
+            CartItem.objects.create(cart=cart, item=self.item, quantity=20, notes=str(number),
+                                    unit_price=self.item.price)
+        self.assertContains(self.submit(), f"at most {svc.MAX_CART_LINES} lines and {svc.MAX_ORDER_CUPS} items")
+        self.assertFalse(Order.objects.exists())
+        self.assertEqual(CartItem.objects.count(), 95)
+
+    def test_total_or_subtotal_too_large_for_the_column_is_refused_before_writing(self):
+        MenuItem.objects.filter(pk=self.item.pk).update(price=Decimal("99999999"))
+        other = MenuItem.objects.create(category=self.item.category, name="Water", price=Decimal("1"))
+        for quantities in ((2, 0), (1, 1)):  # one line too large; two lines that only together are too large
+            CartItem.objects.all().delete()
+            self.add(quantities[0])
+            if quantities[1]:
+                self.add(quantities[1], item=other)
+            self.assertContains(self.submit(), "total is too large")
+            self.assertFalse(Order.objects.exists())
+            self.assertTrue(CartItem.objects.exists())
+
+    def test_the_largest_total_that_fits_is_ordered_and_can_be_read(self):
+        MenuItem.objects.filter(pk=self.item.pk).update(price=Decimal("99999999"))
+        self.add(1)
+        self.assertEqual(self.submit().status_code, 302)
+        self.assertEqual(Order.objects.get().total_amount, Decimal("99999999"))
+        self.assertEqual(self.client.get("/order/status/").status_code, 200)

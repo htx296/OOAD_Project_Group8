@@ -1,7 +1,7 @@
 """Day simulator: act as customer, kitchen, cashier, waiter or manager over HTTP, then check the data.
 
-Only for a throw-away database whose name contains "sim", "test" or "load". The running server and this
-script must use the same database (same DB_* or SQLITE_PATH environment variables).
+Only for a throw-away database whose name (for SQLite: the file name, not the folders) has "sim", "test" or
+"load" as a word of its own, for example qrcafe_sim. The running server and this script must use the same database (same DB_* or SQLITE_PATH environment variables).
 
     python tools/day_sim.py <actor> <action> [args...]     # actor: c1..c9, kitchen, cashier, waiter, manager
     python tools/day_sim.py <actor> burst <n> <action> [args...]   # the same action n times at once
@@ -40,6 +40,7 @@ from management.models import Category, MenuItem  # noqa: E402
 from ordering.models import (CartItem, Order, OrderStatus, Payment, PaymentStatus, ServiceEvent,  # noqa: E402
                              Table, TableSession)
 from staff.models import StaffAccount  # noqa: E402
+from tools.speed_check import is_test_database  # noqa: E402
 
 BASE = os.environ.get("SIM_URL", "http://127.0.0.1:8002")
 SIM_DIR = Path(os.environ.get("SIM_DIR", "sim"))
@@ -47,8 +48,8 @@ STAFF = {"kitchen": "kitchen.tuan", "cashier": "cashier.minh", "waiter": "waiter
          "manager": "manager.hoa"}
 LOCK = threading.Lock()
 
-if not re.search(r"sim|test|load", str(connection.settings_dict["NAME"]), re.I):
-    raise SystemExit("Refusing to run: the database name must contain 'sim', 'test' or 'load'.")
+if not is_test_database(str(connection.settings_dict["NAME"])):
+    raise SystemExit("Refusing to run: the database name must have 'sim', 'test' or 'load' as a word.")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -80,7 +81,7 @@ class Actor:
             headers["X-CSRFToken"] = self.cookie("csrftoken")
             body = urlencode(data or {}).encode()
         try:
-            response = self.opener.open(Request(BASE + path, body, headers, method=method), timeout=30)
+            response = self.opener.open(Request(BASE + path.replace(" ", "%20"), body, headers, method=method), timeout=30)
         except HTTPError as error:
             response = error
         except Exception as exc:  # server down, timeout
@@ -407,7 +408,7 @@ def chaos(seconds, threads, seed):
         connections["default"].close()
 
     workers = [threading.Thread(target=play, args=(n, i)) for i, n in enumerate(names)]
-    with open(os.devnull, "w") as hidden:
+    with open(os.devnull, "w", encoding="utf-8") as hidden:
         real, sys.stdout = sys.stdout, hidden
         try:
             [w.start() for w in workers]

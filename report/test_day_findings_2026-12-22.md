@@ -111,3 +111,12 @@ QR sai và bàn Inactive; hai máy cùng bàn; số lượng bất thường; g�
 - **S4 đã sửa:** đăng nhập thành công thì kết thúc phiên cũ trên cùng máy. Phiên trên máy khác vẫn giữ (đúng thiết kế).
 - **Test:** 329/329 trên MySQL 8.4.9; SQLite qua 323, bỏ qua 6 test chỉ dành cho MySQL. Chưa commit.
 - **Còn mở, chưa sửa:** sửa ghi chú cho trùng với dòng khác cùng món thì hai dòng không gộp, tổng có thể vượt 20 ly.
+
+## 7. Đợt ngẫu nhiên lần hai, sau khi sửa khóa đăng nhập và giới hạn đơn (22/12/2026)
+
+- Khoảng 24.000 request ngẫu nhiên và 5 agent Haiku theo vai, MySQL 8.4.9: không có 500, log server không có exception, 0 bất biến bị vỡ.
+- Giữ đúng: trần 20 ly/dòng, 100 món và 50 dòng/đơn, tổng đơn tối đa; khóa đăng nhập sau 5 lần sai (kể cả 8 request cùng lúc); trình duyệt quen vẫn đăng nhập được khi tên bị khóa từ nơi khác; đăng xuất thì việc chuyển sang Waiter còn trực; thu tiền, confirm, giao món không bị ghi hai lần.
+- **Còn mở:** sửa ghi chú cho trùng dòng khác thì không gộp (đã có 22 ly cùng món, cùng ghi chú).
+- **Đúng đặc tả, nhóm có thể cân nhắc:** bếp vẫn confirm được đơn có món đã hết, thẻ đơn không cảnh báo (REQ-10 không tự bỏ món khỏi đơn Pending).
+- **Nhẹ:** confirm/reject mã đơn không tồn tại báo "already processed"; `POST pay` khi đơn còn Pending chuyển trang mà không báo gì (giao diện không hiện nút trả tiền lúc đó).
+- **Không tái hiện được:** thông báo cũ hiện lại ở trang sau.

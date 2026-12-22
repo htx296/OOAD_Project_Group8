@@ -1,0 +1,18 @@
+[Unit]
+Description=QR Cafe Background Jobs (run_jobs)
+After=network.target mysql.service
+
+[Service]
+User=qrcafe
+Group=www-data
+WorkingDirectory=/opt/qrcafe/ui
+EnvironmentFile=/opt/qrcafe/ui/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/qrcafe/ui/.venv/bin/python manage.py run_jobs
+# run_jobs stops cleanly on Ctrl+C (SIGINT): a job that is running is allowed to finish.
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

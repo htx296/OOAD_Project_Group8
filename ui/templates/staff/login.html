@@ -15,7 +15,11 @@
       {% if error %}
       <div id="login-error" class="alert alert-danger d-flex align-items-start gap-2 py-2" role="alert">
         <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+        {% if locked %}
+        <div>Too many failed attempts. Wait {{ lockout_minutes }} minute{{ lockout_minutes|pluralize }}, then try again. If the problem continues, ask the Manager.</div>
+        {% else %}
         <div>Username or password is incorrect. Check both fields and try again. If the problem continues, ask the Manager.</div>
+        {% endif %}
       </div>
       {% endif %}
 

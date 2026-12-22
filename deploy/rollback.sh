@@ -38,4 +38,26 @@ sudo systemctl restart gunicorn
 
 echo "[rollback] Verifying ${HEALTH_URL}..."
 curl -fsS --max-time 10 "${HEALTH_URL}" > /dev/null
+
+# Background jobs: run them only if the release we went back to has the command.
+if [[ -f "${UI_DIR}/ordering/management/commands/run_jobs.py" ]]; then
+  if [[ -f "${APP_DIR}/deploy/qrcafe-jobs.service" ]]; then
+    sudo install -m 644 "${APP_DIR}/deploy/qrcafe-jobs.service" /etc/systemd/system/qrcafe-jobs.service
+    sudo systemctl daemon-reload
+  fi
+  # An older tag may have no unit file; the one already installed still works for it.
+  if systemctl cat qrcafe-jobs > /dev/null 2>&1; then
+    echo "[rollback] Restarting qrcafe-jobs..."
+    sudo systemctl restart qrcafe-jobs
+    sleep 3
+    if ! systemctl is-active --quiet qrcafe-jobs; then
+      echo "[rollback] qrcafe-jobs is NOT running. Check: journalctl -u qrcafe-jobs -n 50" >&2
+      exit 1
+    fi
+  fi
+elif systemctl cat qrcafe-jobs > /dev/null 2>&1; then
+  echo "[rollback] ${PREV_TAG} has no run_jobs command: stopping qrcafe-jobs..."
+  sudo systemctl disable --now qrcafe-jobs
+fi
+
 echo "[rollback] Rolled back to ${PREV_TAG} successfully."

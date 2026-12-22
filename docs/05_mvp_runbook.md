@@ -99,17 +99,25 @@ cd ui
    - Cài MySQL 8.0, Python 3.12, Nginx, Certbot SSL.
    - Copy [nginx_qrcafe.conf](../deploy/nginx_qrcafe.conf) → `/etc/nginx/sites-available/qrcafe` (thay `staging.example.com`, `/opt/qrcafe`, đường dẫn chứng chỉ SSL), reload Nginx.
    - Copy [gunicorn.service](../deploy/gunicorn.service) → `/etc/systemd/system/gunicorn.service`, enable & start sau khi tạo `ui/.env` (`DJANGO_DEBUG=False`, `DJANGO_SECURE_SSL_REDIRECT=True`, `DB_ENGINE=mysql`).
+   - Copy [qrcafe-jobs.service](../deploy/qrcafe-jobs.service) → `/etc/systemd/system/qrcafe-jobs.service`, rồi `sudo systemctl daemon-reload && sudo systemctl enable --now qrcafe-jobs`. Service này chạy `manage.py run_jobs` (hủy đơn quá hạn thanh toán, nhả bàn idle, phân công lại Waiter, xóa thông tin liên hệ cũ). Không có nó thì các việc này không tự chạy. Chỉ chạy **một** instance.
+   - User chạy `deploy.sh`/`rollback.sh` cần quyền `sudo` cho: `systemctl restart gunicorn`, `install` file unit vào `/etc/systemd/system/`, `systemctl daemon-reload`, `systemctl enable|restart|disable qrcafe-jobs`.
    - Cấp quyền thực thi: `chmod +x deploy/deploy.sh deploy/rollback.sh`.
 2. **Deploy release mới theo Git tag:**
    ```bash
    HEALTH_URL="https://<staging-domain>/healthz/" ./deploy/deploy.sh v1.0.0
    ```
-   Script sẽ: backup MySQL (`MYSQL_PWD`) → checkout tag → `pip install -r ui/requirements-mysql.txt` → `migrate --noinput` → `collectstatic --noinput` → `sudo systemctl restart gunicorn` → `curl --retry 5 --retry-delay 1 --retry-all-errors` kiểm tra `/healthz/`. Nếu fail sẽ tự động gọi `rollback.sh <prev_tag> <backup_file>`.
+   Script sẽ: backup MySQL (`MYSQL_PWD`) → checkout tag → `pip install -r ui/requirements-mysql.txt` → `migrate --noinput` → `collectstatic --noinput` → `sudo systemctl restart gunicorn` → `curl --retry 5 --retry-delay 1 --retry-all-errors` kiểm tra `/healthz/`. Nếu fail sẽ tự động gọi `rollback.sh <prev_tag> <backup_file>`. Sau khi `/healthz/` đạt, script cài lại file unit, `daemon-reload`, `enable`, `restart qrcafe-jobs` và kiểm tra `systemctl is-active`. Nếu bước này fail, script thoát mã lỗi nhưng **không** rollback (web vẫn chạy bản mới).
+   - **Lần deploy đầu tiên có `qrcafe-jobs`:** `deploy.sh` đang nằm trên VPS là bản cũ và bash chạy hết bản cũ đó dù đã checkout tag mới, nên service chưa được cài. Cài tay theo mục 1 (hoặc chạy lại `deploy.sh` với cùng tag).
 3. **Rollback thủ công:**
    ```bash
    HEALTH_URL="https://<staging-domain>/healthz/" ./deploy/rollback.sh v0.9.0 backups/db_YYYYMMDD_HHMMSS.sql.gz
    ```
-4. **Kiểm tra log không lộ secret:**
+4. **Kiểm tra trạng thái sau deploy/rollback:** (`/healthz/` chỉ kiểm tra web + database, không biết job nền có chạy hay không)
+   ```bash
+   systemctl status gunicorn qrcafe-jobs
+   journalctl -u qrcafe-jobs -n 50          # tìm dòng "The job ... failed": service vẫn active dù một job lỗi
+   ```
+5. **Kiểm tra log không lộ secret:**
    ```bash
    grep -iE "password|session_token|device_token" /opt/qrcafe/ui/logs/qrcafe.log || echo "Clean"
    ```

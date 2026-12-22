@@ -7,7 +7,7 @@ Targets from report §3.5:
 - Order history (UC12) and sales report (UC15) queries under 1.0 second
 
 Run it only against a TEST database: the script refuses a database whose name does not contain
-"test" or "load". The server and this script must use the same database.
+"test", "load" or "sim" as a word of its own. The server and this script must use the same database.
 
     cd ui
     # MySQL: DB_NAME=qrcafe_loadtest     SQLite: SQLITE_PATH=load_test.sqlite3
@@ -57,8 +57,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 def is_test_database(db_name: str) -> bool:
     name = Path(db_name).name.lower()
-    # "test" or "load" as a word of its own: "latest" or "downloads" do not count.
-    return bool(re.search(r"(^|[_.\-])(test|load|loadtest)([_.\-]|$)", name)) or "mode=memory" in name
+    # "test", "load" or "sim" as a word of its own: "latest", "downloads" or "simple" do not count.
+    return bool(re.search(r"(^|[_.\-])(test|load|loadtest|sim)([_.\-]|$)", name)) or "mode=memory" in name
 
 
 def setup_django() -> None:
@@ -83,7 +83,7 @@ def prepare_database(num_tables: int, num_sessions: int, password: str) -> dict:
     db_name = str(connection.settings_dict.get("NAME", ""))
     if not is_test_database(db_name):
         raise SystemExit(f"Refusing to run: database '{db_name}' is not a test database "
-                         "(its name must contain 'test' or 'load').")
+                         "(its name must have 'test', 'load' or 'sim' as a word).")
     roles = {r.role_name: r for r in Role.objects.all()}
     item_ids = list(MenuItem.objects.filter(is_active=True).values_list("item_id", flat=True))
     if not item_ids or set(STAFF_ROLES.values()) - set(roles):
