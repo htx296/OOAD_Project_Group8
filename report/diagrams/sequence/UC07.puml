@@ -6,6 +6,7 @@ boundary ":OrderReviewPage" as RP
 control ":ReviewController" as RC
 entity ":KitchenQueue" as KQ
 entity ":Order" as O
+entity ":TableSession" as TS
 entity ":Notification" as N
 
 loop every 5 s while page is open
@@ -26,14 +27,21 @@ alt Confirm
   K -> RP : selectConfirm()
   RP -> RC ++ : confirmOrder(orderId)
   RC -> O ++ : findById(orderId)
-  return status
-  alt status is Pending
+  return status, tableSessionId
+  RC -> TS ++ : findById(tableSessionId)
+  return isActive, lastActivity
+  note over RC, TS : A visit is active while it is not released and not idle for 2 hours.\nOne transaction locks the table row, so the visit cannot end during Confirm.
+  alt status is Pending and table visit is active
     RC -> O ++ : setStatus(AwaitingPayment)
     RC -> O : startPaymentDeadline()
     deactivate O
     RC -> N ++ : notify(orderId, total, paymentOptions)
     deactivate N
     RC --> RP : confirmed
+  else status is Pending, table visit no longer active (A4)
+    RC --> RP : refused (visit ended)
+    RP -> K : displayUpdatedState(status)
+    note over K, RC : the order stays Pending; the Kitchen can only Reject it
   else status already changed (A3)
     RC --> RP : current status (changed)
     RP -> K : displayUpdatedState()

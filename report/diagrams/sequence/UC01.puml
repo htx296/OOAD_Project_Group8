@@ -30,14 +30,18 @@ alt valid and available table
     else no active session
       create NS
       SC -> NS : <<create>>(tableId, deviceToken)
-      note right of NS : the creating device acquires the table lock
+      note right of NS : the creating device\nacquires the table lock
       SC --> W : session
+    end
+    loop for each other active visit of this device that has no orders
+      SC -> TS : endSession()
+      note right of TS : its unsent cart is dropped;\na visit that has orders stays locked
     end
     opt customer enters contact details (step 4)
       C -> W : enterNameAndPhone()
       W -> SC ++ : saveContactInfo(sessionId, name, phone)
       SC -> TS : saveContactInfo(name, phone)
-      note right of TS : sent to the resumed session, or to newSession if it was just created
+      note right of TS : sent to the resumed session,\nor to newSession if just created
       SC --> W : saved
       deactivate SC
     end
@@ -50,5 +54,5 @@ else invalid or unavailable table (A1)
 end
 deactivate SC
 deactivate W
-note over C, TS : The Cashier releases the table (Release table, UC12) after the customer has paid and left, or a job releases it after 2 hours without activity.\nBoth end the session (is_active = FALSE, locked_by = NULL), so the next scan creates a new session.
+note over C, TS : The Cashier releases the table (Release table, UC12) after the customer has paid and left, or a job releases it after 2 hours without activity.\nBoth end the session (is_active = FALSE, locked_by = NULL), so the next scan creates a new session.\nWhen this phone obtains a table, or scans again a table it holds, its other visits without orders are ended; visits with orders stay locked.
 @enduml

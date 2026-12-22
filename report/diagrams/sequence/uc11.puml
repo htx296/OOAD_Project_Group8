@@ -47,7 +47,10 @@ alt found and payable
   else deadline elapsed or order cancelled (A2)
     PC --> CP : false (rejected)
     CP -> K : showCancelled()
-  else else (already Paid, A3)
+  else already paid by E-wallet or Bank card (A6)
+    PC --> CP : false (no cash recorded)
+    CP -> K : showCurrentStatus()
+  else else (already Paid by Cash, A3)
     PC --> CP : existing Paid result
     CP -> K : showPaid() - no duplicate record
   end

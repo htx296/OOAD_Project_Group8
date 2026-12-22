@@ -1,6 +1,9 @@
 from PIL import Image, ImageDraw, ImageFont
 import math
+import os
 FD="/usr/share/fonts/truetype/liberation/LiberationSans-"
+if not os.path.exists(FD+"Regular.ttf"):   # Windows: Arial has the same metrics as Liberation Sans
+    FD=None
 YEL=(255,255,200)
 SS=8      # supersample
 PX=4      # output px per pt
@@ -11,7 +14,9 @@ class Cv:
         s.d=ImageDraw.Draw(s.img); s.fc={}
     def f(s,style,size):
         k=(style,size)
-        if k not in s.fc: s.fc[k]=ImageFont.truetype(FD+style+".ttf",int(round(size*SS)))
+        if k not in s.fc:
+            path=FD+style+".ttf" if FD else {"Regular":"arial.ttf","Bold":"arialbd.ttf","Italic":"ariali.ttf","BoldItalic":"arialbi.ttf"}[style]
+            s.fc[k]=ImageFont.truetype(path,int(round(size*SS)))
         return s.fc[k]
     def tw(s,t,style,size): return s.f(style,size).getlength(t)/SS
     def P(s,*a): return [v*SS for v in a]
