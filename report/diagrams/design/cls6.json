@@ -2280,6 +2280,16 @@
     "name": "hashAlgorithm",
     "type": "String",
     "acc": "private"
+   },
+   {
+    "name": "maxLoginFailures",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "lockoutMinutes",
+    "type": "Integer",
+    "acc": "private"
    }
   ],
   "methods": [
@@ -2435,6 +2445,16 @@
   "attrs": [
    {
     "name": "maxItemQuantity",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "maxCartLines",
+    "type": "Integer",
+    "acc": "private"
+   },
+   {
+    "name": "maxOrderItems",
     "type": "Integer",
     "acc": "private"
    }
