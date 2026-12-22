@@ -544,6 +544,26 @@ class PaymentTests(TestCase):
         self.assertEqual(self.order.status, OrderStatus.CANCELLED)
         self.assertEqual(Payment.objects.get(order=self.order).status, PaymentStatus.CANCELLED)
 
+    def test_payment_post_after_deadline_cancels_and_charges_nothing(self):
+        self.order.payment_deadline = timezone.now() - timedelta(seconds=5)
+        self.order.save(update_fields=["payment_deadline"])
+
+        self.client.post(reverse("ordering:payment", args=[self.order.order_id]), {"method": "ewallet"})
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, OrderStatus.CANCELLED)
+        self.assertFalse(Payment.objects.filter(order=self.order, status=PaymentStatus.SUCCESS).exists())
+
+    def test_payment_post_while_pending_charges_nothing(self):
+        self.order.status = OrderStatus.PENDING
+        self.order.save(update_fields=["status"])
+
+        self.client.post(reverse("ordering:payment", args=[self.order.order_id]), {"method": "ewallet"})
+
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, OrderStatus.PENDING)
+        self.assertFalse(Payment.objects.filter(order=self.order).exists())
+
     def test_cannot_pay_other_session_order(self):
         self.client.cookies.clear()
         self.client.get(reverse("ordering:scan", args=[self.other_table.table_token]))

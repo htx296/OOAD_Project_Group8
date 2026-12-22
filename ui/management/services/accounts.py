@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 
 from staff.auth import end_all_sessions
 from staff.models import Role, RoleName, StaffAccount
+from staff.services.waiter import lock_active_waiters
 
 USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,50}$")
 FULL_NAME_MAX = 100
@@ -117,6 +118,7 @@ def update_account(staff_id: int, data: dict, actor_id: int) -> tuple[StaffAccou
     try:
         with transaction.atomic():
             managers = _lock_active_managers()
+            lock_active_waiters()  # before the changed account: same lock order as waiter assignment
             acct = StaffAccount.objects.select_for_update().select_related("role").filter(pk=staff_id).first()
             if acct is None:
                 return None, {"general": "This account no longer exists. Reload the page."}, False
@@ -142,6 +144,7 @@ def set_active(staff_id: int, active: bool, actor_id: int) -> StaffAccount:
     """UC14 A3: deactivate (keeping all history) or activate again."""
     with transaction.atomic():
         managers = _lock_active_managers()
+        lock_active_waiters()  # before the changed account: same lock order as waiter assignment
         acct = StaffAccount.objects.select_for_update().select_related("role").filter(pk=staff_id).first()
         if acct is None:
             raise AccountError("This account no longer exists. Reload the page.")

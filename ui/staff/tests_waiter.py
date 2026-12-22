@@ -1,17 +1,23 @@
 """Tests for UC10 Serve Order: automatic assignment, taking tasks back, and the Waiter screen."""
+import threading
+import time
 from datetime import timedelta
 from decimal import Decimal
 
+from unittest import skipUnless
 from unittest.mock import patch
 
-from django.test import Client, TestCase
+from django.db import connection, connections
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from management.models import Category, MenuItem
+from management.services.accounts import set_active, update_account
 from ordering.models import Order, OrderItem, OrderStatus, ServiceEvent, Table, TableSession
 from staff.auth import end_all_sessions
 from staff.models import Role, RoleName, StaffAccount, StaffSession
+from staff.services.kitchen import advance_preparation
 from staff.services.waiter import (
     assign_waiter_if_unassigned,
     confirm_served,
@@ -497,3 +503,92 @@ class ReLoginSameDeviceTests(WaiterTestBase):
 
         self.assertTrue(self._is_valid(phone_token))
         self.assertEqual(self._waiter_of(order), self.lan)
+
+
+@skipUnless(connection.vendor == "mysql", "needs real concurrent transactions (MySQL)")
+class OrdersReadyAtOnceTests(TransactionTestCase):
+    """Two orders that become Ready at the same moment are shared out between the Waiters."""
+
+    PASSWORD = WaiterTestBase.PASSWORD
+    setUp = WaiterTestBase.setUp
+    _make_staff = WaiterTestBase._make_staff
+    _sign_in = WaiterTestBase._sign_in
+    _ready_order = WaiterTestBase._ready_order
+
+    ROUNDS = 10  # one round can pass by luck
+
+    def _two_preparing_orders(self):
+        ServiceEvent.objects.all().delete()
+        Order.objects.all().delete()
+        orders = [self._ready_order(with_event=False) for _ in range(2)]
+        Order.objects.update(status=OrderStatus.PREPARING)
+        return orders
+
+    def _at_once(self, *calls):
+        barrier = threading.Barrier(len(calls))
+        errors = []
+
+        def run(call):
+            try:
+                connections["default"].ensure_connection()
+                barrier.wait()
+                call()
+            except Exception as exc:  # a thread's error would not fail the test by itself
+                errors.append(exc)
+            finally:
+                connections["default"].close()
+
+        threads = [threading.Thread(target=run, args=(call,)) for call in calls]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+
+    def _mark_ready(self, order):
+        return lambda: advance_preparation(order.pk, OrderStatus.PREPARING)
+
+    def test_two_orders_ready_at_once_go_to_two_waiters(self):
+        self._sign_in(self.lan)
+        self._sign_in(self.khoa)
+        for _ in range(self.ROUNDS):
+            orders = self._two_preparing_orders()
+            self._at_once(*[self._mark_ready(order) for order in orders])
+            waiters = set(ServiceEvent.objects.values_list("waiter_id", flat=True))
+            self.assertEqual(waiters, {self.lan.pk, self.khoa.pk})
+
+    def test_deactivating_a_waiter_while_orders_become_ready_does_not_deadlock(self):
+        manager = self._make_staff("manager.hoa", "Nguyen Thi Hoa", Role.objects.create(role_name=RoleName.MANAGER))
+        minh = self._make_staff("waiter.minh", "Tran Van Minh")
+        for staff in (self.lan, self.khoa, minh):
+            self._sign_in(staff)
+        for _ in range(self.ROUNDS):
+            StaffAccount.objects.filter(pk=minh.pk).update(is_active=True)
+            self._sign_in(minh)
+            orders = self._two_preparing_orders()
+            old = self._ready_order()
+            ServiceEvent.objects.filter(order=old).update(waiter=minh)
+            self._at_once(*[self._mark_ready(order) for order in orders],
+                          lambda: set_active(minh.pk, False, manager.pk))
+            self.assertFalse(ServiceEvent.objects.filter(waiter=minh).exists())
+
+    def test_changing_a_waiter_password_while_orders_become_ready_does_not_deadlock(self):
+        manager = self._make_staff("manager.hoa", "Nguyen Thi Hoa", Role.objects.create(role_name=RoleName.MANAGER))
+        minh = self._make_staff("waiter.minh", "Tran Van Minh")
+        for staff in (self.lan, self.khoa):
+            self._sign_in(staff)
+        data = {"username": minh.username, "full_name": minh.full_name, "role": RoleName.WAITER,
+                "password": "NewWaiterPass#2"}
+
+        def ready_a_bit_later(order):
+            time.sleep(0.05)  # the change now holds Minh's account and is hashing the new password
+            advance_preparation(order.pk, OrderStatus.PREPARING)
+
+        for _ in range(3):
+            self._sign_in(minh)
+            orders = self._two_preparing_orders()
+            old = self._ready_order()
+            ServiceEvent.objects.filter(order=old).update(waiter=minh)
+            self._at_once(*[lambda order=order: ready_a_bit_later(order) for order in orders],
+                          lambda: update_account(minh.pk, data, manager.pk))
+            self.assertFalse(ServiceEvent.objects.filter(waiter=minh).exists())

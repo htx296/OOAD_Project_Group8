@@ -50,7 +50,7 @@ Edit only your own files. Then the branches can be merged without problems.
 - Only one person edits the Word report. Two edited copies can't be merged.
 - Read what your AI wrote before you push it. You must be able to explain it.
 - Never put a password in the code.
-- When your screen uses the database, remove its import of `mock_data` and its `demo` options.
+- When your screen uses the database, remove its `demo` options.
 
 ## 4. Decisions already made
 
@@ -193,7 +193,7 @@ The pages are designed, but they still show and change sample data from memory.
 
 ## 10. Final check, all together
 
-- [ ] Delete `ui/config/mock_data.py`. No screen may need it any more.
+- [x] Delete `ui/config/mock_data.py`. No screen may need it any more.
 - [ ] Run all tests with MySQL 8.
 - [ ] Do one full order with two phones: scan, order, confirm, pay, prepare, serve, release the table.
 - [ ] Do it again with cash, with a rejected order, and with an order that is never paid.

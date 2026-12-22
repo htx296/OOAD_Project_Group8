@@ -2,7 +2,7 @@
 
 Tài liệu hướng dẫn từng bước để cài đặt, chạy giao diện MVP trên máy local (Windows PowerShell), test đa vai trò và mở link HTTPS cho điện thoại / người mạng ngoài quét QR.
 
-> **Lưu ý:** Sau khi hoàn tất MVP, hệ thống chạy trên database thật (SQLite fallback cho local hoặc MySQL 8.0), không còn dùng `mock_data.py` cho luồng đặt món / vận hành. Đường dẫn gốc `/` **không có route** nên truy cập `http://127.0.0.1:8000/` sẽ trả `404` — hãy mở đúng URL QR bàn hoặc `/staff/login/`.
+> **Lưu ý:** Sau khi hoàn tất MVP, hệ thống chạy trên database thật (SQLite fallback cho local hoặc MySQL 8.0), không còn dùng dữ liệu giả (file `mock_data.py` đã được xóa). Đường dẫn gốc `/` **không có route** nên truy cập `http://127.0.0.1:8000/` sẽ trả `404` — hãy mở đúng URL QR bàn hoặc `/staff/login/`.
 
 ---
 
@@ -138,10 +138,10 @@ Mật khẩu là giá trị bạn đã truyền qua `--password` (hoặc biến 
 | **Khách hàng (quét QR)** | `http://127.0.0.1:8000/t/<table_token>/` | Lấy từ lệnh in ở mục 3 hoặc ảnh trong `ui\qr_codes\` |
 | Menu / Giỏ / Trạng thái | `/menu/`, `/cart/`, `/order/status/` | Bắt buộc quét QR trước (chưa có phiên → `/session-expired/`) |
 | **Đăng nhập Staff** | `http://127.0.0.1:8000/staff/login/` | Tự điều hướng về màn hình đúng vai trò |
-| Kitchen | `/staff/kitchen/queue/`, `/staff/kitchen/prep/`, `/staff/kitchen/availability/` | Duyệt đơn, pha chế, tồn kho *(availability còn stub Phase 2)* |
+| Kitchen | `/staff/kitchen/queue/`, `/staff/kitchen/prep/`, `/staff/kitchen/availability/` | Duyệt đơn, pha chế, tồn kho |
 | Cashier | `/staff/cashier/`, `/staff/history/`, `/staff/history/<order_id>/` | Xác nhận tiền mặt, lịch sử hôm nay, chi tiết đơn & **Release table** |
 | Waiter | `/staff/waiter/tasks/` | Đơn `Ready` được tự động phân công |
-| Manager | `/staff/manage/menu/`, `/staff/manage/accounts/`, `/staff/manage/reports/` | CRUD còn stub Phase 2; vẫn truy cập được `/staff/cashier/` & `/staff/history/` |
+| Manager | `/staff/manage/menu/`, `/staff/manage/accounts/`, `/staff/manage/reports/` | Quản lý món, danh mục, tài khoản và báo cáo; truy cập được cả `/staff/cashier/` & `/staff/history/` |
 | Health check | `http://127.0.0.1:8000/healthz/` | Trả JSON `{"status": "ok"}` (200) |
 
 ---

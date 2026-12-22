@@ -14,7 +14,7 @@
   - `ordering` (prefix `/`): luồng khách hàng quét QR (`ui/ordering/urls.py`, `views.py`, `models.py` rỗng, `tests.py` rỗng, `templatetags/cafe.py`).
   - `staff` (prefix `/staff/`): Login, Kitchen, Cashier, History, Waiter (`ui/staff/urls.py`, `views.py`, `models.py` rỗng, `tests.py` rỗng).
   - `management` (prefix `/staff/manage/`): Menu, Accounts, Reports cho Manager (`ui/management/urls.py`, `views.py`, `models.py` rỗng, `tests.py` rỗng — *chỉ đụng phần RBAC ở MVP, CRUD thuộc Phase 2*).
-- **Kiến trúc hiện tại:** Function-Based Views (FBV) kết hợp HTMX partial rendering + Bootstrap 5.3 + Bootstrap Icons + Chart.js (đều đã vendor sẵn trong `ui/static/vendor/`). Không có service layer hay database thật (`DATABASES['default']` đang dùng `sqlite3`, 3 file `models.py` rỗng, toàn bộ trạng thái nằm ở 3 bản copy in-memory tách biệt từ `ui/config/mock_data.py`).
+- **Kiến trúc hiện tại:** Function-Based Views (FBV) kết hợp HTMX partial rendering + Bootstrap 5.3 + Bootstrap Icons + Chart.js (đều đã vendor sẵn trong `ui/static/vendor/`). Không có service layer hay database thật (`DATABASES['default']` đang dùng `sqlite3`, 3 file `models.py` rỗng, toàn bộ trạng thái nằm ở 3 bản copy in-memory tách biệt từ `ui/config/mock_data.py`). *(Hiện trạng lúc lập kế hoạch; `mock_data.py` nay đã xóa.)*
 
 ### 1.2. Convention & Pattern đã xác minh trong code
 - **Đặt tên:**

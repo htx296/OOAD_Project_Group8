@@ -118,6 +118,8 @@ else:
             "ENGINE": "django.db.backends.sqlite3",
             # SQLITE_PATH lets the speed check run on a separate test database file.
             "NAME": os.environ.get("SQLITE_PATH") or BASE_DIR / "db.sqlite3",
+            # IMMEDIATE + timeout: writes wait for their turn instead of failing with "database is locked".
+            "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 20},
         }
     }
 

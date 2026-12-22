@@ -21,6 +21,21 @@ def _on_duty_waiters():
     )
 
 
+def lock_active_waiters() -> None:
+    """Lock every active Waiter account until the transaction ends. Call it inside transaction.atomic().
+
+    Assignments then run one after the other: the second one counts the task the first one just gave.
+    (Django uses READ COMMITTED on MySQL, so a query after the lock sees what was committed meanwhile.)
+    Always locked in staff_id order. A transaction that also locks one account (UC14) calls this
+    first, so two transactions never wait for each other (deadlock).
+    """
+    waiters = StaffAccount.objects.filter(role__role_name=RoleName.WAITER, is_active=True)
+    for staff_id in list(waiters.order_by("staff_id").values_list("staff_id", flat=True)):
+        # One row at a time by primary key: a query for all of them may scan and lock other accounts too.
+        # .first() runs the query now; a queryset that is never read locks nothing.
+        StaffAccount.objects.select_for_update().filter(staff_id=staff_id).first()
+
+
 def assign_waiter_if_unassigned(order_id: int, exclude_staff_id: int | None = None) -> StaffAccount | None:
     """Assign an unassigned ServiceEvent to the on-duty Waiter with the fewest open tasks.
 
@@ -41,6 +56,7 @@ def assign_waiter_if_unassigned(order_id: int, exclude_staff_id: int | None = No
         if task is None:
             return None  # no task, or somebody took it already
 
+        lock_active_waiters()  # before counting: two orders that are Ready together get two Waiters
         candidate_ids = list(
             _on_duty_waiters()
             .exclude(staff_id=exclude_staff_id)  # exclude(staff_id=None) removes nobody
@@ -60,8 +76,9 @@ def assign_waiter_if_unassigned(order_id: int, exclude_staff_id: int | None = No
             if chosen is None:
                 continue  # left a moment ago: try the next Waiter (UC10 A5)
             # Conditional UPDATE: it only succeeds while nobody else took the task first.
+            # By primary key: a search by waiter IS NULL would also lock other orders' tasks (deadlock).
             updated = ServiceEvent.objects.filter(
-                order_id=order_id,
+                pk=task.pk,
                 waiter__isnull=True,
                 served_at__isnull=True,
             ).update(waiter=chosen, assigned_at=timezone.now())

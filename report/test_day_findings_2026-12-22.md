@@ -11,7 +11,7 @@
 - **M1:** gắn nhãn "Visit ended" ở danh sách tiền mặt, thu ngân vẫn thu được.
 - **M2:** không sửa code. Phải chạy `python manage.py run_jobs` cùng server thì đơn quá hạn mới tự hủy.
 - **M5:** để nguyên, vì chưa có màn hình nào đặt bàn Inactive.
-- **M8:** chỉ SQLite, không sửa; trên MySQL không gặp lỗi khóa.
+- **M8:** đã sửa sau đợt review: cấu hình SQLite dùng `transaction_mode: IMMEDIATE` và `timeout: 20`; trên MySQL không gặp lỗi khóa.
 - **Đã bấm thử trên trình duyệt:** nhãn ở thu ngân và bếp, nút Confirm bị khóa, màn hình Waiter không báo lỗi, nút Sold Out, thông báo hết món ở trang chi tiết.
 - **Word:** đã cập nhật chữ và vẽ lại hình 3.3, 3.8, 3.14, 3.23 trên `main` (worktree `.claude/worktrees/docx-main`, chưa commit; chưa mở bằng Word).
 - **Một máy quét hai bàn cùng lúc:** tái hiện trên MySQL (giữ cả hai bàn, 50/50 lần), đã sửa bằng khóa theo máy (`GET_LOCK`), chạy lại 100/100 lần chỉ giữ một bàn. Máy quét lần đầu tiên (chưa có cookie) thì server chưa nhận ra là cùng một máy.

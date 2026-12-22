@@ -4,15 +4,12 @@
 {% block topbar_right %}{% endblock %}
 {% block my_orders %}{% endblock %}
 {% block content %}
-<div class="p-3 has-bottom-bar bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))">
+<div class="p-3 bg-body-tertiary" style="min-height:calc(100vh - var(--topbar-h))">
   <div class="card border-0 shadow-sm"><div class="card-body app-empty">
     <div class="app-empty-icon" style="background:#fff3cd;color:#664d03"><i class="bi bi-phone-vibrate" aria-hidden="true"></i></div>
     <h2 class="h4 fw-bold">Table&nbsp;{{ table.number }} Is In Use</h2>
-    <p class="text-body-secondary mb-0">Another phone has already started an order for this table. Please order from the first phone, or ask staff for help.</p>
+    <p class="text-body-secondary mb-0">Another phone has already started an order for this table. Please order from the first phone.</p>
+    <p class="fw-semibold mt-3 mb-0">No first phone? Ask a staff member at the counter to release this table.</p>
   </div></div>
-  <p id="help-msg" class="text-center small text-success fw-semibold mt-3 mb-0" role="status" aria-live="polite"></p>
-  <div class="bottom-bar">
-    <button type="button" class="btn btn-primary btn-touch w-100 rounded-pill fw-semibold" onclick="document.getElementById('help-msg').textContent='A staff member will come to your table shortly.';">Ask Staff for Help</button>
-  </div>
 </div>
 {% endblock %}
