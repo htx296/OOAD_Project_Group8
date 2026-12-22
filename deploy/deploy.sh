@@ -44,6 +44,9 @@ echo "[deploy] Running migrations and collectstatic..."
 "${VENV_DIR}/bin/python" "${UI_DIR}/manage.py" migrate --noinput
 "${VENV_DIR}/bin/python" "${UI_DIR}/manage.py" collectstatic --noinput
 
+# Uploaded item pictures: written by gunicorn, read by nginx. Not in Git, so it is kept between releases.
+mkdir -p "${UI_DIR}/media/menu"
+
 echo "[deploy] Restarting gunicorn..."
 sudo systemctl restart gunicorn
 

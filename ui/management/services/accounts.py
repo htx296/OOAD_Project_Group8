@@ -71,22 +71,24 @@ def validate(data: dict, *, exclude_id: int | None, password_required: bool) -> 
     return clean, errors
 
 
-def _other_active_managers(staff_id: int) -> int:
+def _lock_active_managers() -> list[int]:
     # Lock every active Manager row, so two Managers removing each other at the same moment
-    # can't both succeed and leave nobody able to manage the system.
-    managers = list(StaffAccount.objects.select_for_update()
-                    .filter(role__role_name=RoleName.MANAGER, is_active=True)
-                    .values_list("staff_id", flat=True))
-    return sum(1 for pk in managers if pk != staff_id)
+    # can't both succeed and leave nobody able to manage the system. Call this first in the
+    # transaction, before locking the changed account: everyone then locks in the same order
+    # (by staff_id) and two changes wait for each other instead of deadlocking.
+    return list(StaffAccount.objects.select_for_update()
+                .filter(role__role_name=RoleName.MANAGER, is_active=True)
+                .order_by("staff_id")
+                .values_list("staff_id", flat=True))
 
 
-def _check_manager_kept(acct: StaffAccount, *, losing_manager: bool, actor_id: int) -> None:
+def _check_manager_kept(acct: StaffAccount, managers: list[int], *, losing_manager: bool, actor_id: int) -> None:
     if not losing_manager:
         return
     if acct.staff_id == actor_id:
         raise AccountError("You can't deactivate your own account or remove your own Manager role. "
                            "Ask another Manager to do it.")
-    if _other_active_managers(acct.staff_id) == 0:
+    if not any(pk != acct.staff_id for pk in managers):
         raise AccountError("This is the last active Manager. Give another account the Manager role first.")
 
 
@@ -114,12 +116,13 @@ def update_account(staff_id: int, data: dict, actor_id: int) -> tuple[StaffAccou
         return None, errors, False
     try:
         with transaction.atomic():
+            managers = _lock_active_managers()
             acct = StaffAccount.objects.select_for_update().select_related("role").filter(pk=staff_id).first()
             if acct is None:
                 return None, {"general": "This account no longer exists. Reload the page."}, False
             role_changed = acct.role_id != clean["role"].role_id
             was_manager = acct.role.role_name == RoleName.MANAGER
-            _check_manager_kept(acct, losing_manager=role_changed and was_manager and acct.is_active,
+            _check_manager_kept(acct, managers, losing_manager=role_changed and was_manager and acct.is_active,
                                 actor_id=actor_id)
             acct.full_name, acct.username, acct.role = clean["full_name"], clean["username"], clean["role"]
             if clean["password"]:
@@ -138,13 +141,14 @@ def update_account(staff_id: int, data: dict, actor_id: int) -> tuple[StaffAccou
 def set_active(staff_id: int, active: bool, actor_id: int) -> StaffAccount:
     """UC14 A3: deactivate (keeping all history) or activate again."""
     with transaction.atomic():
+        managers = _lock_active_managers()
         acct = StaffAccount.objects.select_for_update().select_related("role").filter(pk=staff_id).first()
         if acct is None:
             raise AccountError("This account no longer exists. Reload the page.")
         if acct.is_active == active:
             return acct
         if not active:
-            _check_manager_kept(acct, losing_manager=acct.role.role_name == RoleName.MANAGER, actor_id=actor_id)
+            _check_manager_kept(acct, managers, losing_manager=acct.role.role_name == RoleName.MANAGER, actor_id=actor_id)
             if acct.staff_id == actor_id:
                 raise AccountError("You can't deactivate your own account.")
         acct.is_active = active

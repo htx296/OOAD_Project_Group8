@@ -7,7 +7,7 @@
   {% for it in items %}
   <tr class="{% if not it.is_active %}row-inactive{% endif %}">
     <td class="d-none d-md-table-cell"><div class="item-thumb sm">{% if it.image_url %}<img src="{{ it.image_url }}" alt="" width="40" height="40" loading="lazy">{% else %}<i class="bi {{ it.icon }}" aria-hidden="true"></i>{% endif %}</div></td>
-    <td class="cell-main"><div class="d-flex align-items-center gap-2"><div class="item-thumb sm d-md-none"><i class="bi {{ it.icon }}" aria-hidden="true"></i></div><div class="min-w-0"><div class="fw-semibold text-truncate">{{ it.name }}</div><div class="small text-body-secondary text-truncate" style="max-width:260px">{{ it.description }}</div></div></div></td>
+    <td class="cell-main"><div class="d-flex align-items-center gap-2"><div class="item-thumb sm d-md-none">{% if it.image_url %}<img src="{{ it.image_url }}" alt="" width="40" height="40" loading="lazy">{% else %}<i class="bi {{ it.icon }}" aria-hidden="true"></i>{% endif %}</div><div class="min-w-0"><div class="fw-semibold text-truncate">{{ it.name }}</div><div class="small text-body-secondary text-truncate" style="max-width:260px">{{ it.description }}</div></div></div></td>
     <td data-label="Category">{{ it.category }}{% if not it.category_active %} <span class="badge text-bg-secondary" title="This category is hidden, so customers do not see the item">hidden</span>{% endif %}</td>
     <td class="text-end price" data-label="Price">{{ it.price|vnd }}</td>
     <td data-label="Availability">
@@ -24,7 +24,8 @@
       <button class="btn btn-sm btn-outline-success" type="button" hx-post="{% url 'management:item_action' it.id 'active' %}" hx-vals='{"to": "1"}' hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this" aria-label="Activate {{ it.name }}"><i class="bi bi-eye" aria-hidden="true"></i> Activate</button>
       {% endif %}
       {% if it.ever_ordered %}
-      <button class="btn btn-sm btn-outline-danger" type="button" disabled aria-disabled="true" title="Items that were ordered or are in a cart can only be deactivated"><i class="bi bi-trash" aria-hidden="true"></i><span class="btn-lbl"> Delete</span></button>
+      <button class="btn btn-sm btn-outline-danger" type="button" hx-post="{% url 'management:item_action' it.id 'delete' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this"
+        data-confirm="“{{ it.name }}” was already ordered or is in a cart, so it is kept for the order records and only hidden from the customer menu." data-confirm-title="Delete Item?" data-confirm-label="Delete Item" aria-label="Delete {{ it.name }}"><i class="bi bi-trash" aria-hidden="true"></i><span class="btn-lbl"> Delete</span></button>
       {% else %}
       <button class="btn btn-sm btn-outline-danger" type="button" hx-post="{% url 'management:item_action' it.id 'delete' %}" hx-target="#items-table" hx-include="#item-filters" hx-disabled-elt="this"
         data-confirm="“{{ it.name }}” has never been ordered and is in no cart, so it will be permanently deleted. This cannot be undone." data-confirm-title="Delete Item Permanently?" data-confirm-label="Delete Item" aria-label="Delete {{ it.name }}"><i class="bi bi-trash" aria-hidden="true"></i><span class="btn-lbl"> Delete</span></button>

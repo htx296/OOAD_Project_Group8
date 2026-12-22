@@ -12,10 +12,10 @@
     <td class="text-end text-nowrap cell-actions">
       <button class="btn btn-sm btn-outline-secondary" type="button" data-id="{{ c.id }}" data-name="{{ c.name }}" onclick="openCatModal(this)" aria-label="Rename {{ c.name }}"><i class="bi bi-pencil" aria-hidden="true"></i> Rename</button>
       {% if c.is_active %}
-      <button class="btn btn-sm btn-outline-warning" type="button" hx-post="{% url 'management:category_toggle' c.id %}" hx-target="#cat-table" hx-disabled-elt="this"
+      <button class="btn btn-sm btn-outline-warning" type="button" hx-post="{% url 'management:category_toggle' c.id %}" hx-vals='{"to": "0"}' hx-target="#cat-table" hx-disabled-elt="this"
         data-confirm="All {{ c.item_count }} item{{ c.item_count|pluralize }} in “{{ c.name }}” will be hidden from customers until you activate it again." data-confirm-title="Deactivate Category?" data-confirm-label="Deactivate Category" aria-label="Deactivate {{ c.name }}"><i class="bi bi-eye-slash" aria-hidden="true"></i> Deactivate</button>
       {% else %}
-      <button class="btn btn-sm btn-outline-success" type="button" hx-post="{% url 'management:category_toggle' c.id %}" hx-target="#cat-table" hx-disabled-elt="this" aria-label="Activate {{ c.name }}"><i class="bi bi-eye" aria-hidden="true"></i> Activate</button>
+      <button class="btn btn-sm btn-outline-success" type="button" hx-post="{% url 'management:category_toggle' c.id %}" hx-vals='{"to": "1"}' hx-target="#cat-table" hx-disabled-elt="this" aria-label="Activate {{ c.name }}"><i class="bi bi-eye" aria-hidden="true"></i> Activate</button>
       {% endif %}
     </td>
   </tr>

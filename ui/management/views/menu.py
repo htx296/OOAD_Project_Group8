@@ -1,5 +1,5 @@
 """Menu and categories page (UC13, V_MenuManagementPage). The rules are in management/services/menu.py."""
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
@@ -124,7 +124,10 @@ def category_save(request):
 @staff_required("Manager")
 @require_POST
 def category_toggle(request, pk):
-    cat = svc.toggle_category(pk)
+    to = request.POST.get("to")
+    if to not in ("0", "1"):
+        return HttpResponseBadRequest("Missing state.")
+    cat = svc.set_category_active(pk, to == "1")
     if cat is None:
         raise Http404
     msg = (f"“{cat.name}” and its items are shown to customers again." if cat.is_active

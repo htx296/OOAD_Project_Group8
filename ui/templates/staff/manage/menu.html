@@ -49,6 +49,7 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content border-0 shadow">
     <form id="itemForm" novalidate hx-post="{% url 'management:item_save' %}" hx-target="#items-table" hx-include="#item-filters" hx-encoding="multipart/form-data" hx-trigger="submit">
       {% csrf_token %}<input type="hidden" name="id" id="if-id">
+      <input type="hidden" name="was_available" id="if-was-avail"><input type="hidden" name="was_active" id="if-was-active">
       <div class="modal-header"><h2 class="modal-title h5" id="itemModalTitle">Add Menu Item</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
       <div class="modal-body"><div class="row g-3">
         <div class="col-12" id="itemForm-errors" aria-live="polite"></div>
@@ -100,7 +101,9 @@
     document.getElementById('itemModalTitle').textContent = d ? 'Edit Menu Item' : 'Add Menu Item';
     if (d) { f.id.value = d.id; f.name.value = d.name; f.category_id.value = d.category; f.price.value = d.price; f.description.value = d.desc; f.is_available.checked = d.avail === '1'; f.is_active.checked = d.active === '1'; }
     else f.id.value = '';
-    document.getElementById('if-avail-row').hidden = !d;      /* UC13 S1: a new item is saved as Available */
+    /* what the switches showed, so an untouched switch does not overwrite a newer change */
+    f.was_available.value = f.is_available.checked ? '1' : '0';
+    f.was_active.value = f.is_active.checked ? '1' : '0';
     document.getElementById('if-img-now').hidden = !(d && d.img);
     itemModal.show();
   }
@@ -125,10 +128,20 @@
   document.body.addEventListener('categorySaved', () => { catModal.hide(); refreshCategoryLists(); });
   document.body.addEventListener('categoriesChanged', refreshCategoryLists);
   /* a new or renamed category must appear in the filter and in the item form, and the item table shows category states */
-  function refreshCategoryLists() {
-    const url = location.pathname + '?tab=categories';
-    htmx.ajax('GET', url, {target: '#f-cat', select: '#f-cat', swap: 'outerHTML'});
-    htmx.ajax('GET', url, {target: '#if-cat', select: '#if-cat', swap: 'outerHTML'});
+  async function refreshCategoryLists() {
+    /* Replace only the options: the filter form listens for changes on the <select> itself. */
+    const res = await fetch(location.pathname + '?tab=categories');
+    if (res.ok && !res.redirected) {
+      const page = new DOMParser().parseFromString(await res.text(), 'text/html');
+      for (const id of ['f-cat', 'if-cat']) {
+        const select = document.getElementById(id), fresh = page.getElementById(id);
+        if (!fresh) continue;
+        const chosen = select.value;
+        select.replaceChildren(...[...fresh.options].map(o => new Option(o.text, o.value)));
+        select.value = chosen;
+        if (select.selectedIndex < 0) select.selectedIndex = 0;
+      }
+    }
     htmx.trigger('#item-filters', 'submit');
   }
 </script>

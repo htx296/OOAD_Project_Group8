@@ -21,6 +21,7 @@ DESCRIPTION_MAX = 200            # same limit as the form
 CATEGORY_NAME_MAX = 100          # categories.name
 PRICE_MAX = Decimal("99999999")  # DECIMAL(10,2) holds at most 8 digits before the point
 IMAGE_MAX_BYTES = 2 * 1024 * 1024
+IMAGE_MAX_PIXELS = 40_000_000    # a small file can still unpack to gigabytes of memory
 IMAGE_FORMATS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
 IMAGE_DIR = "menu"               # pictures are saved in MEDIA_ROOT/menu/
 
@@ -85,7 +86,8 @@ def _parse_price(raw: str):
 def check_image(upload) -> str | None:
     """Return the file extension to use, or raise ValueError with a message.
 
-    The file content is opened with Pillow, so a text file renamed to .jpg is refused.
+    The whole picture is decoded with Pillow, so a text file renamed to .jpg or a cut-off
+    picture is refused.
     """
     from PIL import Image, UnidentifiedImageError
 
@@ -95,11 +97,21 @@ def check_image(upload) -> str | None:
         upload.seek(0)
         with Image.open(upload) as img:
             fmt = img.format
-            img.verify()  # reads the whole file and fails on a broken picture
+            too_big = img.width * img.height > IMAGE_MAX_PIXELS
+            if not too_big:
+                img.verify()  # checks the file structure (PNG checksums)
+        if not too_big:
+            upload.seek(0)
+            with Image.open(upload) as img:  # verify() does not decode, so open again
+                img.load()
+    except Image.DecompressionBombError:
+        too_big = True
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
         raise ValueError("The file is not a JPG, PNG or WebP picture.")
     finally:
         upload.seek(0)
+    if too_big:
+        raise ValueError("The picture has too many pixels. Use a smaller one.")
     if fmt not in IMAGE_FORMATS:
         raise ValueError("The file is not a JPG, PNG or WebP picture.")
     return IMAGE_FORMATS[fmt]
@@ -130,12 +142,16 @@ def validate_item(data: dict, upload=None) -> tuple[dict, dict]:
         errors["category_id"] = "Choose an existing category."
     clean["category"] = category
 
-    description = (data.get("description") or "").strip()
+    # A form sends each line break as CR LF; the textarea and the limit count it as one character.
+    description = (data.get("description") or "").replace("\r\n", "\n").strip()
     if len(description) > DESCRIPTION_MAX:
         errors["description"] = f"The description can have at most {DESCRIPTION_MAX} characters."
     clean["description"] = description or None
     clean["is_available"] = bool(data.get("is_available"))
     clean["is_active"] = bool(data.get("is_active"))
+    # What each switch showed when the form was opened ("1"/"0"), or None if not sent.
+    clean["was_available"] = data.get("was_available")
+    clean["was_active"] = data.get("was_active")
 
     clean["image_ext"] = None
     if upload is not None:
@@ -162,6 +178,18 @@ def validate_category(name: str, exclude_id: int | None = None) -> tuple[str, st
 
 
 # ----------------------------------------------------------------- saving
+def _apply_switch(item: MenuItem, field: str, clean: dict, *, is_new: bool) -> None:
+    """Set is_available / is_active from the form without undoing someone else's change."""
+    was = clean[field.replace("is_", "was_")]
+    if is_new:
+        # UC13 S1: a new item is active and Available unless the Manager switched that off.
+        setattr(item, field, True if was is None else clean[field])
+    elif was is None or clean[field] != (was == "1"):
+        setattr(item, field, clean[field])
+    # else: the Manager did not touch the switch, so keep what is saved now (e.g. the
+    # Kitchen marked the item Sold Out after the Manager opened the form).
+
+
 def _save_image(upload, ext: str) -> str:
     """Save under a new random name, never the uploaded name. Returns the address for image_url."""
     name = default_storage.save(f"{IMAGE_DIR}/{uuid.uuid4().hex}{ext}", upload)
@@ -200,10 +228,8 @@ def save_item(item_id: int | None, data: dict, upload=None) -> tuple[MenuItem | 
             item.price = clean["price"]
             item.category = clean["category"]
             item.description = clean["description"]
-            # UC13 S1: a new item is saved as active and Available. When editing, the form's
-            # Available and Active switches decide (Active lets the Manager show a hidden item again).
-            item.is_available = clean["is_available"] if item_id is not None else True
-            item.is_active = clean["is_active"] if item_id is not None else True
+            for field in ("is_available", "is_active"):  # Active can show a hidden item again
+                _apply_switch(item, field, clean, is_new=item_id is None)
             if new_url:
                 old_url, item.image_url = item.image_url, new_url
             item.save()
@@ -269,11 +295,10 @@ def save_category(category_id: int | None, name: str) -> tuple[Category | None, 
         return None, f"A category named “{name}” already exists."
 
 
-def toggle_category(category_id: int) -> Category | None:
-    """UC13 S4: show or hide a category. Hiding it hides all its items from customers."""
-    with transaction.atomic():
-        cat = Category.objects.select_for_update().filter(pk=category_id).first()
-        if cat:
-            cat.is_active = not cat.is_active
-            cat.save(update_fields=["is_active"])
-    return cat
+def set_category_active(category_id: int, active: bool) -> Category | None:
+    """UC13 S4: show or hide a category. Hiding it hides all its items from customers.
+
+    The page says which state it wants, so pressing a button on an old page can't do the opposite.
+    """
+    Category.objects.filter(pk=category_id).update(is_active=active)
+    return Category.objects.filter(pk=category_id).first()

@@ -190,8 +190,63 @@ class MenuManagementTests(TestCase):
         resp = self.save_category("Coffee", self.coffee.pk)
         self.assertEqual(resp["HX-Trigger"], "categorySaved")
 
+    def test_category_button_on_an_old_page_does_not_reverse_the_change(self):
+        url = reverse("management:category_toggle", args=[self.coffee.pk])
+        for _ in range(2):  # the same "Deactivate" button pressed from two pages
+            self.client.post(url, {"to": "0"}, HTTP_HX_REQUEST="true")
+        self.coffee.refresh_from_db()
+        self.assertFalse(self.coffee.is_active)
+        self.assertEqual(self.client.post(url, HTTP_HX_REQUEST="true").status_code, 400)
+
+    # ---------- report fixes
+    def test_huge_or_cut_off_pictures_show_a_message(self):
+        buf = io.BytesIO()
+        Image.new("1", (20000, 10000)).save(buf, "PNG")  # tiny file, 200 million pixels
+        bomb = SimpleUploadedFile("big.png", buf.getvalue())
+        buf = io.BytesIO()
+        Image.effect_noise((200, 200), 80).convert("RGB").save(buf, "JPEG")
+        cut = SimpleUploadedFile("cut.jpg", buf.getvalue()[:len(buf.getvalue()) // 2])
+        for upload in (bomb, cut):
+            with self.subTest(upload.name):
+                resp = self.save_item(image=upload)
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(resp["HX-Retarget"], "#itemForm-errors")
+        self.assertFalse(MenuItem.objects.filter(name="Mocha").exists())
+
+    def test_editing_keeps_the_sold_out_set_after_the_form_was_opened(self):
+        MenuItem.objects.filter(pk=self.latte.pk).update(is_available=False)  # the Kitchen, meanwhile
+        form = {"id": self.latte.pk, "name": "Latte", "is_available": "on", "is_active": "on",
+                "was_available": "1", "was_active": "1"}
+        self.save_item(**form)
+        self.latte.refresh_from_db()
+        self.assertFalse(self.latte.is_available)
+        # A switch the Manager did move is saved.
+        self.save_item(**{**form, "was_available": "0"})
+        self.latte.refresh_from_db()
+        self.assertTrue(self.latte.is_available)
+
+    def test_new_item_follows_the_switches_of_the_add_form(self):
+        self.save_item(was_available="1", was_active="1", is_active="on")  # Available switched off
+        item = MenuItem.objects.get(name="Mocha")
+        self.assertTrue(item.is_active)
+        self.assertFalse(item.is_available)
+
+    def test_line_breaks_count_as_one_character_in_the_description(self):
+        text = "\r\n".join(["a" * 99, "b" * 100])  # 200 characters in the textarea
+        self.assertNotIn("HX-Retarget", self.save_item(description=text))
+        self.assertEqual(len(MenuItem.objects.get(name="Mocha").description), 200)
+
+    def test_delete_button_is_enabled_for_an_ordered_item(self):
+        table = Table.objects.create(table_number="1", table_token="t1")
+        session = TableSession.objects.create(table_session_id="s1", table=table)
+        cart = Cart.objects.create(table_session=session)
+        CartItem.objects.create(cart=cart, item=self.latte, quantity=1, unit_price=self.latte.price)
+        resp = self.client.get(reverse("management:items_partial"))
+        self.assertContains(resp, 'aria-label="Delete Latte"')
+        self.assertNotContains(resp, "aria-disabled")
+
     def test_hiding_a_category_hides_its_items(self):
-        self.client.post(reverse("management:category_toggle", args=[self.coffee.pk]), HTTP_HX_REQUEST="true")
+        self.client.post(reverse("management:category_toggle", args=[self.coffee.pk]), {"to": "0"}, HTTP_HX_REQUEST="true")
         self.assertNotIn("Latte", customer_item_names())
-        self.client.post(reverse("management:category_toggle", args=[self.coffee.pk]), HTTP_HX_REQUEST="true")
+        self.client.post(reverse("management:category_toggle", args=[self.coffee.pk]), {"to": "1"}, HTTP_HX_REQUEST="true")
         self.assertIn("Latte", customer_item_names())
