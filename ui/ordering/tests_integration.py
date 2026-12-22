@@ -169,11 +169,11 @@ class EndToEndFlowTests(TestCase):
 
         # Kitchen Paid -> Preparing -> Ready (auto-assign online waiter.lan)
         adv_url = reverse("staff:kitchen_prep_advance", args=[order.order_id])
-        self.kitchen.post(adv_url, HTTP_HX_REQUEST="true")
+        self.kitchen.post(adv_url, {"expected": "Paid"}, HTTP_HX_REQUEST="true")
         order.refresh_from_db()
         self.assertEqual(order.status, OrderStatus.PREPARING)
 
-        self.kitchen.post(adv_url, HTTP_HX_REQUEST="true")
+        self.kitchen.post(adv_url, {"expected": "Preparing"}, HTTP_HX_REQUEST="true")
         order.refresh_from_db()
         ev = ServiceEvent.objects.get(order=order)
         self.assertEqual(order.status, OrderStatus.READY)
@@ -225,8 +225,8 @@ class EndToEndFlowTests(TestCase):
             self.assertNotIn(order.order_id, [o["id"] for o in ca_board.context["cash_orders"]])
 
             adv_url = reverse("staff:kitchen_prep_advance", args=[order.order_id])
-            self.kitchen.post(adv_url, HTTP_HX_REQUEST="true")
-            self.kitchen.post(adv_url, HTTP_HX_REQUEST="true")
+            self.kitchen.post(adv_url, {"expected": "Paid"}, HTTP_HX_REQUEST="true")
+            self.kitchen.post(adv_url, {"expected": "Preparing"}, HTTP_HX_REQUEST="true")
             self.waiter.post(reverse("staff:waiter_serve", args=[order.order_id]), HTTP_HX_REQUEST="true")
             order.refresh_from_db()
             self.assertEqual(order.status, OrderStatus.SERVED)

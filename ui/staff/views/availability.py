@@ -1,56 +1,49 @@
-"""Kitchen page: Available / Sold Out (UC09)."""
-import copy
-
-from django.http import HttpResponse
+"""Kitchen page: Available / Sold Out (UC09). The rules live in staff/services/availability.py."""
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
-from config import mock_data as md
 from config.nav import staff_context
 from staff.auth import staff_required
+from staff.services import availability as rules
 from staff.views.common import _badges
-
-
-ITEMS = {i["id"]: dict(i) for i in copy.deepcopy(md.MENU_ITEMS)}
-
-
-def _avail_items(request):
-    q = request.GET.get("q", "").strip().lower()
-    cat = request.GET.get("cat", "")
-    cats = {c["id"]: c for c in md.CATEGORIES}
-    rows = []
-    for i in ITEMS.values():
-        if not i["is_active"]:
-            continue
-        if q and q not in i["name"].lower():
-            continue
-        if cat and str(i["category_id"]) != cat:
-            continue
-        rows.append({**i, "category": cats[i["category_id"]]["name"]})
-    return rows
 
 
 @staff_required("Kitchen")
 def availability(request):
-    # TODO Phase 2 (BL-03): chuyển availability sang DB + xóa menu cache
-    ctx = staff_context(request, "availability", badges=_badges(request.staff_user),
-                        items=_avail_items(request), categories=[c for c in md.CATEGORIES if c["is_active"]],
-                        sold_out_count=sum(1 for i in ITEMS.values() if i["is_active"] and not i["is_available"]),
-                        total_count=sum(1 for i in ITEMS.values() if i["is_active"]), f=request.GET)
+    sold_out_count, total_count = rules.get_counts()
+    ctx = staff_context(
+        request, "availability", badges=_badges(request.staff_user),
+        items=rules.list_items(request.GET.get("q", ""), request.GET.get("cat", "")),
+        categories=rules.list_categories(),
+        sold_out_count=sold_out_count, total_count=total_count,
+        f=request.GET,  # keeps the search box and drop-down filled in
+    )
     return render(request, "staff/availability.html", ctx)
 
 
 @staff_required("Kitchen")
 def availability_list(request):
-    return render(request, "staff/partials/availability_list.html", {"items": _avail_items(request)})
+    # HTMX asks for this part while the Kitchen types in the search box.
+    items = rules.list_items(request.GET.get("q", ""), request.GET.get("cat", ""))
+    return render(request, "staff/partials/availability_list.html", {"items": items})
 
 
-@require_POST
+@require_POST  # a state change must never happen on GET (CSRF token is checked by Django)
 @staff_required("Kitchen")
 def availability_toggle(request, item_id):
-    i = ITEMS.get(item_id)
-    if not i:
-        return HttpResponse("Item not found", status=404)
-    i["is_available"] = request.POST.get("available") == "on"
-    cat = next(c["name"] for c in md.CATEGORIES if c["id"] == i["category_id"])
-    return render(request, "staff/partials/availability_card.html", {"i": {**i, "category": cat}})
+    # An unchecked checkbox sends nothing, so only "on" means Available.
+    item = rules.set_availability(item_id, request.POST.get("available") == "on")
+    sold_out_count, _total = rules.get_counts()
+    ctx = {"i": item, "sold_out_count": sold_out_count}
+    if item is None:
+        # UC09 A1: the Manager hid the item. Reject the change and send the list again.
+        ctx.update(
+            items=rules.list_items(request.POST.get("q", ""), request.POST.get("cat", "")),
+            flash="That item is no longer on the menu, so nothing was changed. The list is up to date now.",
+            flash_type="danger",
+        )
+    response = render(request, "staff/partials/availability_result.html", ctx)
+    if item is None:
+        response["HX-Retarget"] = "#avail-list"
+        response["HX-Reswap"] = "innerHTML"
+    return response

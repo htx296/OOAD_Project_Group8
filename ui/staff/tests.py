@@ -449,14 +449,14 @@ class PrepAndWaiterWorkflowTests(TestCase):
         adv_url = reverse("staff:kitchen_prep_advance", args=[self.order.order_id])
 
         # Paid -> Preparing
-        r1 = self.client.post(adv_url, HTTP_HX_REQUEST="true")
+        r1 = self.client.post(adv_url, {"expected": "Paid"}, HTTP_HX_REQUEST="true")
         self.assertEqual(r1.status_code, 200)
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, OrderStatus.PREPARING)
         self.assertIsNotNone(self.order.preparing_at)
 
         # Preparing -> Ready (auto-assigns waiter_b, fewest open tasks)
-        r2 = self.client.post(adv_url, HTTP_HX_REQUEST="true")
+        r2 = self.client.post(adv_url, {"expected": "Preparing"}, HTTP_HX_REQUEST="true")
         self.assertEqual(r2.status_code, 200)
         self.order.refresh_from_db()
         ev = ServiceEvent.objects.get(order=self.order)
@@ -495,6 +495,7 @@ class PrepAndWaiterWorkflowTests(TestCase):
         self._login("kitchen.tuan")
         resp = self.client.post(
             reverse("staff:kitchen_prep_advance", args=[self.order.order_id]),
+            {"expected": "Preparing"},
             HTTP_HX_REQUEST="true",
         )
         self.assertEqual(resp.status_code, 200)

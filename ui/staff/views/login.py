@@ -8,6 +8,7 @@ from django.views.decorators.http import require_POST
 
 from staff.auth import SESSION_COOKIE_NAME, create_staff_session, invalidate_staff_session
 from staff.models import StaffAccount
+from staff.services.waiter import retry_waiting_orders
 
 
 logger = logging.getLogger(__name__)
@@ -31,6 +32,8 @@ def login(request):
         if acct and password and acct.check_password(password):
             sess = create_staff_session(acct)
             role_name = acct.role.role_name
+            if role_name == "Waiter":
+                retry_waiting_orders()  # UC10: waiting orders are assigned now, not at the next retry
             target = _manager_home() if role_name == "Manager" else reverse(_ROLE_HOME[role_name])
             resp = redirect(target)
             resp.set_cookie(

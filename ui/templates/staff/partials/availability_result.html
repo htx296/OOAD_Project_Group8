@@ -1,0 +1,3 @@
+{% comment %} Answer to the Available / Sold Out switch: the card, or (item gone) the whole list, plus the header count. {% endcomment %}
+{% if i %}{% include "staff/partials/availability_card.html" %}{% else %}{% include "staff/partials/flash.html" %}{% include "staff/partials/availability_list.html" %}{% endif %}
+{% include "staff/partials/sold_out_badge.html" with oob=True %}

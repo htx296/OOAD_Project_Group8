@@ -112,7 +112,7 @@ PAYMENT_METHOD_MAP = {
 | `kitchen/queue/reject/` | `staff:kitchen_reject` | `POST` | `MVP-05` (`TODO Phase 2: BL-02`) | `Kitchen` | `#queue-list`, `innerHTML` | MVP: gắn `@staff_required("Kitchen")`; logic Reject DB ở Phase 2. |
 | `kitchen/prep/` | `staff:kitchen_prep` | `GET` | `MVP-05`, `MVP-09` | `Kitchen` | `#prep-board` poll `every 5s` | Render `staff/kitchen_prep.html`. |
 | `kitchen/prep/board/` | `staff:kitchen_prep_partial` | `GET` | `MVP-05`, `MVP-09` | `Kitchen` | `#prep-board`, `innerHTML` | Render `staff/partials/prep_board.html`. |
-| `kitchen/prep/<int:order_id>/advance/` | `staff:kitchen_prep_advance` | `POST` | `MVP-05`, `MVP-09` | `Kitchen` | `#prep-board`, `innerHTML` | `Paid → Preparing` hoặc `Preparing → Ready` (+ tạo `ServiceEvent` & auto-assign Waiter). Render `prep_board.html` + OOB `flash.html`. |
+| `kitchen/prep/<int:order_id>/advance/` | `staff:kitchen_prep_advance` | `POST` | `MVP-05`, `MVP-09` | `Kitchen` | `#prep-board`, `innerHTML` | Gửi kèm `expected` (trạng thái trên thẻ vừa bấm; lệch thì không đổi). `Paid → Preparing` hoặc `Preparing → Ready` (+ tạo `ServiceEvent` & auto-assign Waiter). Render `prep_board.html` + OOB `flash.html`. |
 | `kitchen/availability/` | `staff:availability` | `GET` | `MVP-05` (`TODO Phase 2: BL-03`) | `Kitchen` | — | MVP: gắn `@staff_required("Kitchen")`. |
 | `kitchen/availability/list/` | `staff:availability_list` | `GET` | `MVP-05` (`TODO Phase 2: BL-03`) | `Kitchen` | — | MVP: gắn `@staff_required("Kitchen")`. |
 | `kitchen/availability/<int:item_id>/toggle/` | `staff:availability_toggle` | `POST` | `MVP-05` (`TODO Phase 2: BL-03`) | `Kitchen` | — | MVP: gắn `@staff_required("Kitchen")`. |
