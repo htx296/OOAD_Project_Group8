@@ -62,7 +62,14 @@ cd ui
 .\.venv\Scripts\python.exe manage.py runserver
 ```
 
-*(Nếu mở cho thiết bị cùng mạng LAN hoặc dùng Cloudflare Tunnel, chạy `runserver 0.0.0.0:8000`.)*
+Mở **cửa sổ PowerShell thứ hai** và giữ nó chạy song song. Thiếu cửa sổ này thì đơn quá hạn không tự huỷ và đơn `Ready` đang chờ không được gán lại:
+
+```powershell
+cd ui
+.\.venv\Scripts\python.exe manage.py run_jobs
+```
+
+*(Cho thiết bị cùng Wi-Fi truy cập: xem "Trường hợp 2" bên dưới. Cho máy ở mạng khác: xem mục 6.)*
 
 ### In nhanh danh sách URL QR của cả 10 bàn
 
@@ -91,12 +98,18 @@ cd ui
    ```env
    DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost,192.168.1.25,.trycloudflare.com
    ```
-3. Sinh QR theo IP LAN và chạy server lắng nghe mọi interface:
+3. Sinh QR theo IP LAN và chạy server lắng nghe mọi interface (chỉ làm ở mạng tin cậy, vì ai cùng Wi-Fi cũng vào được):
    ```powershell
    cd ui
    .\.venv\Scripts\python.exe manage.py generate_qr --base-url http://192.168.1.25:8000 --output-dir qr_codes
    .\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
    ```
+
+Nếu điện thoại không vào được dù cùng Wi-Fi: bấm **Allow** khi Windows hỏi quyền cho Python, hoặc mở PowerShell **Run as administrator** và chạy lệnh dưới (test xong thì xoá bằng `Remove-NetFirewallRule -DisplayName "QRCafe 8000"`):
+
+```powershell
+New-NetFirewallRule -DisplayName "QRCafe 8000" -Direction Inbound -Protocol TCP -LocalPort 8000 -RemoteAddress LocalSubnet -Profile Any -Action Allow
+```
 
 **Trường hợp 3 — Điện thoại mạng ngoài (Cloudflare Tunnel / domain HTTPS):**
 ```powershell
@@ -124,6 +137,7 @@ cd ui
 | `cashier.minh` | `Cashier` | Tran Van Minh | `/staff/cashier/` |
 | `kitchen.tuan` | `Kitchen` | Le Anh Tuan | `/staff/kitchen/queue/` |
 | `waiter.lan` | `Waiter` | Vo Ngoc Lan | `/staff/waiter/tasks/` |
+| `waiter.khoa` | `Waiter` | Dang Minh Khoa | `/staff/waiter/tasks/` *(chỉ có sau khi chạy `seed_orders`)* |
 
 Mật khẩu là giá trị bạn đã truyền qua `--password` (hoặc biến môi trường `SEED_DEMO_PASSWORD`) khi chạy `seed_demo`. Muốn đổi mật khẩu cho 4 tài khoản demo, chạy lại:
 
@@ -169,31 +183,92 @@ Hãy tách mỗi vai trò ra **1 profile / trình duyệt riêng**:
 
 ---
 
-## 6. Mở link HTTPS ra mạng ngoài (Cloudflare Quick Tunnel)
+## 6. Public ra Internet (máy ở mạng khác truy cập được)
 
-Dùng khi muốn **điện thoại dùng 4G / Wi-Fi khác** hoặc người ở xa quét mã QR thật:
+Cách làm: server chạy trên máy bạn, **Cloudflare Quick Tunnel** cấp một địa chỉ HTTPS công khai trỏ về nó. Không cần tài khoản, không cần mở port router, không cần sửa tường lửa. Đây là cách để demo; triển khai lâu dài trên VPS xem [docs/05_mvp_runbook.md](docs/05_mvp_runbook.md).
 
-1. **Cài `cloudflared` (nếu chưa có):**
-   ```powershell
-   winget install --id Cloudflare.cloudflared
-   ```
-2. **Cửa sổ PowerShell 1 — bật tunnel:**
-   ```powershell
-   cloudflared tunnel --url http://127.0.0.1:8000
-   ```
-   Copy URL HTTPS in ra dạng `https://something-random.trycloudflare.com`.
-3. **Cửa sổ PowerShell 2 — sinh lại QR theo link tunnel và chạy server:**
-   ```powershell
-   cd ui
-   .\.venv\Scripts\python.exe manage.py generate_qr --base-url https://something-random.trycloudflare.com --output-dir qr_codes
-   .\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
-   ```
-4. **Gửi link / ảnh QR:**
-   - Khách hàng: quét ảnh `ui\qr_codes\table_01.png` (hoặc bàn bất kỳ).
-   - Nhân viên ở xa: mở `https://something-random.trycloudflare.com/staff/login/`.
-   - Nhân viên trên máy chủ: có thể mở ngay `http://127.0.0.1:8000/staff/login/`.
+> **Bất kỳ ai có link đều vào được**, kể cả trang đăng nhập nhân viên. Vì vậy phải tắt debug và dùng mật khẩu mạnh (bước 2 và 3).
 
-> Giữ cả 2 cửa sổ mở trong lúc test. Nếu tắt `cloudflared` bật lại, URL sẽ đổi → chạy lại đúng 1 lệnh `generate_qr --base-url <url-moi>`. Không cần sửa `ui/.env` nhờ wildcard `.trycloudflare.com`.
+### Cách nhanh — một lệnh
+
+Làm bước 1 và bước 2 bên dưới một lần, sau đó mỗi lần demo chỉ cần:
+
+```powershell
+cd ui
+.\.venv\Scripts\python.exe tools\run_public.py
+```
+
+**Chạy trước giờ demo ít nhất 30 phút và giữ nguyên cửa sổ đó.** Cloudflare có khi cần hơn 10 phút mới kích hoạt địa chỉ mới; script tự chờ rồi mới hiện QR. Tắt đi chạy lại là phải chờ từ đầu với địa chỉ khác.
+
+Lệnh này mở tunnel, sinh lại QR theo địa chỉ mới, chạy web server (debug tắt) và tác vụ nền, rồi mở trang có QR của mọi bàn (`ui\qr_codes\demo\index.html`, in được). `Ctrl+C` để tắt tất cả. Thêm `--local` để chạy thử trên máy mình, không mở ra Internet. Log ở `ui\logs\public_*.log`.
+
+Bước 3 bên dưới là cách làm tay, dùng khi cần tìm lỗi.
+
+### Bước 1 — Cài `cloudflared` (1 lần)
+
+```powershell
+winget install --id Cloudflare.cloudflared
+```
+
+Cài xong mở lại PowerShell.
+
+### Bước 2 — Đổi mật khẩu nhân viên
+
+```powershell
+cd ui
+.\.venv\Scripts\python.exe manage.py seed_demo --password "<mat-khau-manh-it-nhat-12-ky-tu>"
+```
+
+Lệnh này chỉ đổi 4 tài khoản `manager.hoa`, `cashier.minh`, `kitchen.tuan`, `waiter.lan`. **Các tài khoản khác** (ví dụ `waiter.khoa` do `seed_orders` tạo, hoặc tài khoản tự thêm) vẫn giữ mật khẩu cũ: đăng nhập Manager → `/staff/manage/accounts/` để đổi mật khẩu hoặc khoá.
+
+Muốn database sạch cho buổi demo (không đụng dữ liệu đang test), đặt `$env:SQLITE_PATH = "public.sqlite3"` trong cửa sổ đang dùng ở bước này **và** trong cửa sổ 2, 3 bên dưới, rồi chạy `manage.py migrate` trước `seed_demo`.
+
+### Bước 3 — Ba cửa sổ PowerShell
+
+**Cửa sổ 1 — tunnel:**
+
+```powershell
+cloudflared tunnel --url http://127.0.0.1:8000
+```
+
+Copy địa chỉ dạng `https://ten-ngau-nhien.trycloudflare.com`.
+
+**Cửa sổ 2 — web server (debug tắt):**
+
+```powershell
+cd ui
+$env:DJANGO_DEBUG = "False"
+$env:DJANGO_SECRET_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(50))"
+$env:DJANGO_ALLOWED_HOSTS = "127.0.0.1,localhost,.trycloudflare.com"
+$env:DJANGO_CSRF_TRUSTED_ORIGINS = "https://*.trycloudflare.com"
+.\.venv\Scripts\python.exe manage.py generate_qr --base-url https://ten-ngau-nhien.trycloudflare.com
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:8000 --insecure
+```
+
+`--insecure` để `runserver` vẫn phát CSS/JS khi debug tắt. Các biến `$env:` chỉ có tác dụng trong cửa sổ đó và được ưu tiên hơn `ui\.env`.
+
+**Cửa sổ 3 — tác vụ nền** (huỷ đơn quá hạn, giải phóng bàn, gán phục vụ):
+
+```powershell
+cd ui
+$env:DJANGO_DEBUG = "True"
+.\.venv\Scripts\python.exe manage.py run_jobs
+```
+
+### Bước 4 — Gửi cho người dùng
+
+- **Khách:** gửi ảnh `ui\qr_codes\table_01.png` (hoặc bàn khác) để họ quét.
+- **Nhân viên:** `https://ten-ngau-nhien.trycloudflare.com/staff/login/`.
+- Kiểm tra nhanh từ điện thoại dùng 4G: `.../healthz/` phải trả `{"status": "ok"}`.
+- Người trên máy chủ cũng nên dùng link HTTPS này (khi debug tắt, cookie chỉ gửi qua HTTPS).
+
+### Giới hạn và khi xong
+
+- Địa chỉ **đổi mỗi lần chạy lại** `cloudflared` → chạy lại `generate_qr` với địa chỉ mới.
+- Máy bạn phải bật, có mạng, không ngủ; tắt một trong ba cửa sổ là hệ thống không còn đầy đủ.
+- Khi debug tắt, **ảnh món do Manager tải lên không hiển thị** (`runserver` chỉ phát thư mục `media/` khi debug).
+- Ai biết tên đăng nhập có thể nhập sai nhiều lần để khoá tài khoản đó 5 phút.
+- Xong demo: nhấn `Ctrl+C` ở cả ba cửa sổ.
 
 ---
 
@@ -214,6 +289,7 @@ cd ui
 | `404` khi mở `http://127.0.0.1:8000/` | Project không có route `/` | Mở `/t/<table_token>/` (khách) hoặc `/staff/login/` (nhân viên) |
 | Giao diện mất CSS/JS | Thiếu `ui/.env` nên `DEBUG=False` | Copy `.env.example` → `.env`, đảm bảo `DJANGO_DEBUG=True` |
 | `403` trên `/staff/waiter/tasks/list/` (hoặc queue/cashier) | Mở 2 role trong cùng 1 profile trình duyệt làm ghi đè cookie | Tách mỗi role sang 1 profile / Incognito / trình duyệt khác |
+| Phục vụ đã tắt máy nhưng đơn vẫn gán cho họ | Hệ thống coi còn phiên đăng nhập là còn làm việc (tối đa 12 giờ) | Bấm **Logout** khi hết ca, hoặc Manager khoá tài khoản |
 | `403 CSRF verification failed` qua HTTPS tunnel | Thiếu `DJANGO_CSRF_TRUSTED_ORIGINS` | Kiểm tra `DJANGO_CSRF_TRUSTED_ORIGINS=https://*.trycloudflare.com` trong `ui/.env` và restart `runserver` |
 | `Table XX Is In Use` | Thiết bị khác đang giữ khóa bàn (timeout 2 giờ) | Vào Cashier `/staff/history/` bấm **Release table** |
 | Tự chuyển sang `/session-expired/` | Chưa quét QR, sai `device_token`, quá 2h idle, hoặc Cashier đã Release bàn | Quét lại mã QR `/t/<table_token>/` |

@@ -34,14 +34,24 @@ python manage.py generate_qr --base-url http://127.0.0.1:8000
 python manage.py runserver
 ```
 
-In a second terminal: `python manage.py run_jobs` (cancels unpaid orders, frees idle tables, assigns Waiters).
+In a second terminal, keep `python manage.py run_jobs` running (cancels unpaid orders, frees idle tables, assigns Waiters).
 
 - Customer: open the picture `ui/qr_codes/table_01.png` and scan it, or open its address (`/t/<code>/`).
-- Staff: <http://127.0.0.1:8000/staff/login/> with `kitchen.tuan`, `cashier.minh`, `waiter.lan`, `waiter.khoa` or `manager.hoa`.
+- Staff: <http://127.0.0.1:8000/staff/login/> with `kitchen.tuan`, `cashier.minh`, `waiter.lan` or `manager.hoa` (`seed_orders` also creates a second Waiter, `waiter.khoa`).
 - Use a separate browser window (private window) for each role, because one browser keeps one login.
 - Fresh orders: `python manage.py seed_orders --reset`. **This deletes all orders in the selected database.**
 - Tests: `python manage.py test`.
 - MySQL 8: `pip install -r requirements-mysql.txt` and the `DB_...` settings in `docs/05_mvp_runbook.md`.
+
+## Access from other devices
+
+| Who needs access | How |
+|---|---|
+| Only this computer | The steps above (`http://127.0.0.1:8000`) |
+| Phones on the same Wi-Fi | Add the computer's IP to `DJANGO_ALLOWED_HOSTS`, run `generate_qr --base-url http://<ip>:8000` and `runserver 0.0.0.0:8000` (`instruction.md`, section 3) |
+| Anyone on the Internet | Cloudflare Quick Tunnel with `DJANGO_DEBUG=False` and strong passwords (`instruction.md`, section 6) |
+
+For a public demo, never leave debug on or keep a test password: anyone with the link reaches the staff login page.
 
 Front-end libraries are vendored in `ui/static/vendor/`; `package.json` only records their versions.
 Screenshots for the report are produced with Playwright via `ui/tools/shoot.js`.

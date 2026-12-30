@@ -3,6 +3,7 @@
 node_modules/
 __pycache__/
 db.sqlite3
+public.sqlite3
 staticfiles/
 logs/
 qr_codes/
